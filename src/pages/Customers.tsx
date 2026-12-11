@@ -26,7 +26,14 @@ const SEGMENT_LABEL: Record<CustomerRow['segment'], { label: string; cls: string
 };
 
 const fmt = (n: number) => n.toLocaleString('ar-EG');
-const waLink = (phone: string, text: string) => `https://wa.me/2${phone}?text=${encodeURIComponent(text)}`;
+// The factory's chats are on WhatsApp Business. On Android, open that app directly (package com.whatsapp.w4b);
+// if it isn't installed Chrome falls back to wa.me. Elsewhere (PC, iPhone) wa.me is the only way.
+const isAndroid = typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent);
+const waLink = (phone: string, text: string) => {
+  const web = `https://wa.me/2${phone}?text=${encodeURIComponent(text)}`;
+  if (!isAndroid) return web;
+  return `intent://send?phone=2${phone}&text=${encodeURIComponent(text)}#Intent;scheme=whatsapp;package=com.whatsapp.w4b;S.browser_fallback_url=${encodeURIComponent(web)};end`;
+};
 type Tab = 'today' | 'feedback' | 'all';
 
 function StatusPill({ status }: { status?: string }) {
@@ -74,7 +81,7 @@ function FollowUp({ statuses, current, onSave, disabled }: {
 
 function WhatsAppButton({ phone, text, onOpen }: { phone: string; text: string; onOpen?: () => void }) {
   return (
-    <a href={waLink(phone, text)} target="_blank" rel="noopener noreferrer" onClick={onOpen}
+    <a href={waLink(phone, text)} target={isAndroid ? undefined : '_blank'} rel="noopener noreferrer" onClick={onOpen}
       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm bg-green-600 text-white rounded-lg hover:bg-green-700 shrink-0">
       <MessageCircle size={15} /> واتساب
     </a>
