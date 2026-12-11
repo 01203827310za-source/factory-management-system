@@ -49,7 +49,8 @@ export function parseDesignCodes(raw: string | null | undefined): string[] {
   }
   return out;
 }
-export const nextDesignCode = (codes: string[]) => `T-${codes.reduce((n, c) => Math.max(n, Number(c.replace(/\D/g, '')) || 100), 100) + 1}`;
+export const nextDesignCode = (codes: string[]) => `T-${codes.filter(c => c.startsWith('T-')).reduce((n, c) => Math.max(n, Number(c.replace(/\D/g, '')) || 100), 100) + 1}`;
+export const nextPlainCode = (codes: string[]) => `S-${codes.filter(c => c.startsWith('S-')).reduce((n, c) => Math.max(n, Number(c.replace(/\D/g, '')) || 0), 0) + 1}`;
 
 type SaleRow = { designs?: string | null; order_status: string; created_at: Date | string };
 const cairoYmd = (d: Date | string) => new Date(new Date(d).getTime() + 2 * 3600_000).toISOString().slice(0, 10);
@@ -88,18 +89,20 @@ export function designViews(designs: DesignRow[], stats: Map<string, DesignStat>
 }
 
 export interface StockColor { code: string; name: string; color: string; available: number; }
-export interface CatalogModel { code: string; name: string; price: number; colors: { color: string; low: boolean }[]; }
+export interface CatalogColor { color: string; low: boolean; pieces?: number; image?: string; }
+export interface CatalogModel { code: string; name: string; price: number; colors: CatalogColor[]; }
 export function catalogModels(codes: string[], stock: StockColor[], prices: Record<string, number>): CatalogModel[] {
   return codes.map(code => {
     const rows = stock.filter(s => s.code === code);
     const colors = rows.filter(r => r.available > 0).sort((a, b) => b.available - a.available)
-      .map(r => ({ color: r.color, low: r.available < 4 }));
+      // under a series: the shop can only take what is left (e.g. 2 pieces), so the count is shown and the order is for those
+      .map(r => (r.available < 4 ? { color: r.color, low: true, pieces: r.available } : { color: r.color, low: false }));
     return { code, name: rows[0]?.name ?? code, price: Number(prices[code]) || 0, colors };
   }).filter(m => m.price > 0 && m.colors.length > 0);
 }
 
 /** A photo is sold in its own colour only: the colour as the stock spells it, while that piece has it; else null. */
-export function designOffer(d: { model_code: string; color?: string }, models: CatalogModel[]): { color: string; low: boolean } | null {
+export function designOffer(d: { model_code: string; color?: string }, models: CatalogModel[]): CatalogColor | null {
   const m = models.find(x => x.code === d.model_code);
   if (!m || !d.color) return null;
   return m.colors.find(c => colorKey(c.color) === colorKey(d.color!)) ?? null;
@@ -113,4 +116,16 @@ export function stockFlips(designs: { id: number; model_code: string; color?: st
     if (isOut !== !!d.out_of_stock) out.push({ id: d.id, out_of_stock: isOut, relist: !isOut });
   }
   return out;
+}
+
+/** The newest photo of each plain piece/colour goes above that colour in the «السادة» tab. */
+export function withPlainPhotos(models: CatalogModel[], photos: { code: string; model_code: string; color: string; created_at: Date | string }[], url: (code: string) => string): CatalogModel[] {
+  const newest = [...photos].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  return models.map(m => ({
+    ...m,
+    colors: m.colors.map(c => {
+      const p = newest.find(x => x.model_code === m.code && colorKey(x.color) === colorKey(c.color));
+      return p ? { ...c, image: url(p.code) } : c;
+    }),
+  }));
 }

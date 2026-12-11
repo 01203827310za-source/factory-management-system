@@ -9,10 +9,37 @@ const ORIGIN = API.replace(/\/api\/?$/, '');
 const SERIES = 4;
 const fmt = (n: number) => n.toLocaleString('ar-EG');
 
-interface CModel { code: string; name: string; price: number; colors: { color: string; low: boolean }[]; }
-interface CDesign { code: string; title: string; model_code: string; color: string; low: boolean; popular: boolean; is_new: boolean; image: string; }
+interface CColor { color: string; low: boolean; pieces?: number; image?: string; }
+interface CModel { code: string; name: string; price: number; colors: CColor[]; }
+interface CDesign { code: string; title: string; model_code: string; color: string; low: boolean; pieces?: number; popular: boolean; is_new: boolean; image: string; }
 interface Catalog { whatsapp: string; designs: CDesign[]; printable: CModel[]; ready: CModel[]; plain?: CModel[]; }
-interface Line { key: string; design: string | null; model: CModel; color: string; series: number; }
+// fixed = the last pieces of a colour (under a series): the order is for exactly those, not a full series
+interface Line { key: string; design: string | null; model: CModel; color: string; series: number; fixed?: number; }
+const qty = (l: Pick<Line, 'series' | 'fixed'>) => l.fixed ?? l.series * SERIES;
+const piecesLabel = (n: number) => (n === 1 ? 'قطعة واحدة' : n === 2 ? 'قطعتين' : `${fmt(n)} قطع`);
+
+const SWATCH: Record<string, string> = {
+  'اسود': '#1c1c1c', 'ابيض': '#f4f4ef', 'شانيه': '#c9b28f', 'بيرجاندي': '#6b1f2e', 'بني': '#6b4a32', 'لبني': '#a9c9e6',
+  'كحلي': '#1f2a44', 'رمادي': '#9a9a9a', 'زيتي': '#5a5a32', 'بيج': '#d8c7a8', 'منت': '#b8e0d2', 'موف': '#9b7bb0',
+};
+const swatchOf = (c: string) => SWATCH[c.replace(/[ىي]/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, '')] ?? '#e5e7eb';
+
+/** A small photo of the plain piece in that colour (or a colour swatch until one is uploaded), with the name under it. */
+function ColorTile({ c, selected, onClick, size = 'md' }: { c: CColor; selected?: boolean; onClick?: () => void; size?: 'sm' | 'md' }) {
+  const box = size === 'sm' ? 'w-14 h-14' : 'w-20 h-20';
+  const Tag = onClick ? 'button' : 'div';
+  return (
+    <Tag type={onClick ? 'button' : undefined} onClick={onClick} className={`flex flex-col items-center gap-1 ${onClick ? 'cursor-pointer' : ''}`}>
+      <span className={`${box} rounded-xl overflow-hidden border-2 ${selected ? 'border-[#1e3a5f] ring-2 ring-[#1e3a5f]/30' : 'border-gray-200'} block`}>
+        {c.image
+          ? <img src={`${ORIGIN}${c.image}`} alt={c.color} loading="lazy" className="w-full h-full object-cover" />
+          : <span className="block w-full h-full" style={{ background: swatchOf(c.color) }} />}
+      </span>
+      <span className={`text-xs ${selected ? 'font-bold text-[#1e3a5f]' : 'text-gray-700'}`}>{c.color}</span>
+      {c.low && <span className="text-[10px] text-amber-600 -mt-1">{c.pieces ? `${piecesLabel(c.pieces)} بس` : 'آخر قطع'}</span>}
+    </Tag>
+  );
+}
 
 function Stepper({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   return (
@@ -28,6 +55,7 @@ function Picker({ models, design, onAdd, onClose }: { models: CModel[]; design: 
   const [model, setModel] = useState<CModel | null>(models.length === 1 ? models[0] : null);
   const [color, setColor] = useState(design?.color ?? '');
   const [series, setSeries] = useState(1);
+  const fixed = design ? design.pieces : model?.colors.find(c => c.color === color)?.pieces;
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" dir="rtl">
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
@@ -51,21 +79,21 @@ function Picker({ models, design, onAdd, onClose }: { models: CModel[]; design: 
             </div>
           </div>
         )}
-        {design && design.low && <p className="text-xs text-amber-600">آخر قطع في اللون ده</p>}
         {model && !design && (
           <div>
-            <p className="text-sm text-gray-600 mb-1.5">اللون</p>
-            <div className="flex flex-wrap gap-2">
-              {model.colors.map(c => (
-                <button key={c.color} onClick={() => setColor(c.color)}
-                  className={`rounded-full border px-3 py-1.5 text-sm ${color === c.color ? 'border-[#1e3a5f] bg-[#1e3a5f] text-white' : 'border-gray-300 hover:bg-gray-50'}`}>
-                  {c.color}{c.low && <span className="text-[10px] mr-1 opacity-70">آخر قطع</span>}
-                </button>
-              ))}
+            <p className="text-sm text-gray-600 mb-2">اللون</p>
+            <div className="flex flex-wrap gap-3">
+              {model.colors.map(c => <ColorTile key={c.color} c={c} selected={color === c.color} onClick={() => setColor(c.color)} />)}
             </div>
           </div>
         )}
-        {model && color && (
+        {model && color && fixed !== undefined && (
+          <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm">
+            <p className="text-amber-800">متاح من اللون ده <b>{piecesLabel(fixed)} بس</b> — الطلب هيبقى على {fixed === 1 ? 'القطعة دي' : 'دول'}.</p>
+            <p className="text-xs text-gray-600 mt-1">{fmt(fixed)} قطعة × {fmt(model.price)} = <b className="text-gray-800">{fmt(fixed * model.price)} ج</b></p>
+          </div>
+        )}
+        {model && color && fixed === undefined && (
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-gray-600">عدد السريات <span className="text-xs text-gray-400">(السرية {SERIES} مقاسات)</span></p>
@@ -74,7 +102,7 @@ function Picker({ models, design, onAdd, onClose }: { models: CModel[]; design: 
             <Stepper value={series} onChange={setSeries} />
           </div>
         )}
-        <button disabled={!model || !color} onClick={() => { if (model) { onAdd({ design: design?.code ?? null, model, color, series }); onClose(); } }}
+        <button disabled={!model || !color} onClick={() => { if (model) { onAdd({ design: design?.code ?? null, model, color, series: fixed !== undefined ? 1 : series, fixed }); onClose(); } }}
           className="w-full py-3 rounded-xl bg-[#1e3a5f] text-white font-bold disabled:opacity-40">
           أضف للطلب
         </button>
@@ -102,14 +130,15 @@ export default function PublicCatalog() {
   const add = (l: Omit<Line, 'key'>) => setCart(prev => {
     const key = `${l.design ?? ''}|${l.model.code}|${l.color}`;
     const found = prev.find(x => x.key === key);
-    return found ? prev.map(x => x.key === key ? { ...x, series: x.series + l.series } : x) : [...prev, { ...l, key }];
+    if (found) return l.fixed !== undefined ? prev : prev.map(x => x.key === key ? { ...x, series: x.series + l.series } : x);
+    return [...prev, { ...l, key }];
   });
-  const total = useMemo(() => cart.reduce((n, l) => n + l.series * SERIES * l.model.price, 0), [cart]);
-  const seriesCount = cart.reduce((n, l) => n + l.series, 0);
+  const total = useMemo(() => cart.reduce((n, l) => n + qty(l) * l.model.price, 0), [cart]);
+  const piecesCount = cart.reduce((n, l) => n + qty(l), 0);
 
   const message = () => [
     'أهلاً، عايز أطلب من الكتالوج:',
-    ...cart.map(l => `• ${l.model.name} ${l.color}${l.design ? ` (${l.design})` : ''} — ${l.series} سرية (${l.series * SERIES} قطعة × ${l.model.price})`),
+    ...cart.map(l => `• ${l.model.name} ${l.color}${l.design ? ` (${l.design})` : ''} — ${l.fixed !== undefined ? `${l.fixed === 1 ? 'قطعة واحدة' : l.fixed === 2 ? 'قطعتين' : `${l.fixed} قطع`} (آخر المتاح)` : `${l.series} سرية`} (${qty(l)} قطعة × ${l.model.price})`),
     `الإجمالي: ${total.toLocaleString('en-US')} ج + الشحن`,
     name.trim() ? `الاسم / المحل: ${name.trim()}` : '',
     city.trim() ? `المحافظة: ${city.trim()}` : '',
@@ -187,8 +216,8 @@ export default function PublicCatalog() {
                   <span className="font-bold text-gray-800 text-lg">{m.name}</span>
                   <span className="font-bold text-[#1e3a5f] whitespace-nowrap">{fmt(m.price)} ج <span className="text-xs text-gray-400 font-normal">القطعة</span></span>
                 </div>
-                <div className="flex flex-wrap gap-1.5 mt-2">
-                  {m.colors.map(c => <span key={c.color} className="text-xs border border-gray-300 rounded-full px-2.5 py-1 text-gray-700">{c.color}{c.low ? ' • آخر قطع' : ''}</span>)}
+                <div className="flex flex-wrap gap-3 mt-3">
+                  {m.colors.map(c => <ColorTile key={c.color} c={c} size="sm" />)}
                 </div>
                 <div className="mt-3 text-left"><span className="text-xs text-white bg-[#1e3a5f] rounded-lg px-4 py-1.5">اطلب</span></div>
               </button>
@@ -210,7 +239,9 @@ export default function PublicCatalog() {
                   <div key={l.key} className="flex items-center justify-between gap-2 text-sm">
                     <span className="min-w-0 truncate">{l.model.name} {l.color}{l.design ? ` (${l.design})` : ''}</span>
                     <div className="flex items-center gap-2 shrink-0">
-                      <Stepper value={l.series} onChange={v => setCart(prev => prev.map(x => x.key === l.key ? { ...x, series: v } : x))} />
+                      {l.fixed !== undefined
+                        ? <span className="text-xs text-amber-700 bg-amber-50 rounded-lg px-2 py-1">{piecesLabel(l.fixed)}</span>
+                        : <Stepper value={l.series} onChange={v => setCart(prev => prev.map(x => x.key === l.key ? { ...x, series: v } : x))} />}
                       <button aria-label="شيل" onClick={() => setCart(prev => prev.filter(x => x.key !== l.key))} className="p-1 text-gray-400 hover:text-red-600"><X size={16} /></button>
                     </div>
                   </div>
@@ -224,7 +255,7 @@ export default function PublicCatalog() {
             <div className="flex items-center gap-3">
               <button onClick={() => setShowCart(s => !s)} className="flex items-center gap-2 text-sm text-gray-700 min-w-0">
                 <ShoppingBag size={18} />
-                <span className="truncate">{fmt(seriesCount)} سرية • <b>{fmt(total)} ج</b></span>
+                <span className="truncate">{fmt(piecesCount)} قطعة • <b>{fmt(total)} ج</b></span>
               </button>
               {waHref
                 ? <a href={waHref} target="_blank" rel="noopener noreferrer" className="mr-auto inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-green-600 text-white font-bold text-sm whitespace-nowrap"><MessageCircle size={16} /> اطلب على واتساب</a>

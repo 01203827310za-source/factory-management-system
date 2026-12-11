@@ -40,6 +40,11 @@ export default function CatalogAdmin() {
   const [piece, setPiece] = useState('1001');
   const [color, setColor] = useState('');
   const [pieces, setPieces] = useState<CatalogPiece[]>([]);
+  const [plainPieces, setPlainPieces] = useState<CatalogPiece[]>([]);
+  const [plainPhotos, setPlainPhotos] = useState<{ id: number; code: string; model_code: string; color: string }[]>([]);
+  const [plainPiece, setPlainPiece] = useState('1001');
+  const [plainColor, setPlainColor] = useState('');
+  const plainRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const link = `${window.location.origin}/#catalog`;
 
@@ -47,7 +52,7 @@ export default function CatalogAdmin() {
     setLoading(true);
     try {
       const r = await designsApi.list();
-      setDesigns(r.designs); setPieces(r.pieces ?? []); setSettings(r.settings); setWhatsapp(r.settings.whatsapp);
+      setDesigns(r.designs); setPieces(r.pieces ?? []); setPlainPieces(r.plain_pieces ?? []); setPlainPhotos(r.plain_photos ?? []); setSettings(r.settings); setWhatsapp(r.settings.whatsapp);
       setPrices(Object.fromEntries(Object.entries(r.settings.prices).map(([k, v]) => [k, String(v)])));
       setPlainPrices(Object.fromEntries(Object.entries(r.settings.plain_prices ?? {}).map(([k, v]) => [k, String(v)])));
     } catch (e: unknown) { toast('error', e instanceof Error ? e.message : 'خطأ في التحميل'); }
@@ -66,6 +71,15 @@ export default function CatalogAdmin() {
     }
     if (fileRef.current) fileRef.current.value = '';
     if (done) load();
+  };
+
+  const uploadPlain = async (files: FileList | null) => {
+    const f = files?.[0];
+    if (!f || !plainColor) return;
+    setUploading(1);
+    try { const img = await compress(f); await designsApi.upload(img, plainPiece, plainColor, '', true); toast('success', `اتحطت صورة ${plainColor}`); load(); }
+    catch (e: unknown) { toast('error', e instanceof Error ? e.message : 'خطأ'); }
+    finally { setUploading(0); if (plainRef.current) plainRef.current.value = ''; }
   };
 
   const saveSettings = async () => {
@@ -126,6 +140,34 @@ export default function CatalogAdmin() {
           <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={e => upload(e.target.files)} />
           <button onClick={() => fileRef.current?.click()} disabled={uploading > 0 || !color} className="inline-flex items-center gap-1.5 px-4 py-2 text-sm bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 disabled:opacity-50">
             <Upload size={15} /> {uploading > 0 ? `بيترفع... (${fmt(uploading)})` : color ? `اختار صور ${PIECES.find(p => p.code === piece)?.name} ${color}` : 'اختار اللون الأول'}
+          </button>
+        </div>
+      )}
+
+      {can('sales.create') && (
+        <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-2">
+          <p className="font-bold text-gray-800 text-sm">صور السادة — صورة صغيرة فوق كل لون في تبويب «السادة»</p>
+          <p className="text-xs text-gray-500">اختار القطعة واللون وارفع صورة واحدة. لو رفعت صورة تانية لنفس اللون، الأحدث هي اللي بتظهر.</p>
+          <div className="flex flex-wrap gap-2">
+            {plainPieces.map(p => (
+              <button key={p.code} type="button" onClick={() => { setPlainPiece(p.code); setPlainColor(''); }}
+                className={`px-4 py-1.5 rounded-lg border text-sm ${plainPiece === p.code ? 'bg-[#1e3a5f] text-white border-[#1e3a5f]' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}>{p.name}</button>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {(plainPieces.find(p => p.code === plainPiece)?.colors ?? []).map(c => {
+              const has = plainPhotos.find(x => x.model_code === plainPiece && x.color.replace(/[ىي]/g, 'ي').replace(/ة/g, 'ه') === c.color.replace(/[ىي]/g, 'ي').replace(/ة/g, 'ه'));
+              return (
+                <button key={c.color} type="button" onClick={() => setPlainColor(c.color)}
+                  className={`px-3 py-1 rounded-full border text-xs ${plainColor === c.color ? 'bg-[#1e3a5f] text-white border-[#1e3a5f]' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}>
+                  {c.color} {has ? '📷' : ''}
+                </button>
+              );
+            })}
+          </div>
+          <input ref={plainRef} type="file" accept="image/*" className="hidden" onChange={e => uploadPlain(e.target.files)} />
+          <button onClick={() => plainRef.current?.click()} disabled={uploading > 0 || !plainColor} className="inline-flex items-center gap-1.5 px-4 py-2 text-sm bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 disabled:opacity-50">
+            <Upload size={15} /> {plainColor ? `ارفع صورة ${plainPieces.find(p => p.code === plainPiece)?.name ?? ''} ${plainColor}` : 'اختار اللون الأول'}
           </button>
         </div>
       )}

@@ -923,6 +923,7 @@ model Design {
   color      String   @default("")   // the piece's colour in the photo — the design is sold in that colour only
   listed_at    DateTime?               // last time it came (back) into the catalog — the no-orders clock counts from here
   out_of_stock Boolean  @default(false) // its colour is out now; it shows again on its own when the colour is back
+  plain        Boolean  @default(false) // a photo of the plain piece in that colour (code S-…), not a design
   image      Bytes
   mime       String   @default("image/jpeg")
   active     Boolean  @default(true)    // false = taken out of the catalog by hand

@@ -1,5 +1,5 @@
 import { test, assert } from './harness';
-import { parseDesignCodes, nextDesignCode, designStats, designViews, catalogModels, mergeSettings, designOffer, stockFlips } from '../src/services/catalog';
+import { parseDesignCodes, nextDesignCode, designStats, designViews, catalogModels, mergeSettings, designOffer, stockFlips, withPlainPhotos, nextPlainCode } from '../src/services/catalog';
 import { permissionForRequest } from '../src/services/rbacService';
 
 test('catalog: design codes from free text', () => {
@@ -46,7 +46,7 @@ test('catalog: a photo sells in its own colour only, while that colour is in sto
     [{ code: '1001', name: 'هودي', color: 'شانيه', available: 30 }, { code: '1001', name: 'هودي', color: 'لبني', available: 0 }, { code: '1001', name: 'هودي', color: 'بيرجاندي', available: 3 }],
     mergeSettings({}).prices);
   assert.deepEqual(designOffer({ model_code: '1001', color: 'شانية' }, models), { color: 'شانيه', low: false });
-  assert.deepEqual(designOffer({ model_code: '1001', color: 'بيرجاندى' }, models), { color: 'بيرجاندي', low: true });
+  assert.deepEqual(designOffer({ model_code: '1001', color: 'بيرجاندى' }, models), { color: 'بيرجاندي', low: true, pieces: 3 });
   assert.equal(designOffer({ model_code: '1001', color: 'لبني' }, models), null);
   assert.equal(designOffer({ model_code: '1001', color: '' }, models), null);
   assert.equal(designOffer({ model_code: '1002', color: 'شانيه' }, models), null);
@@ -72,4 +72,16 @@ test('catalog: a photo whose colour comes back is relisted; plain prices per pie
   const s = mergeSettings({ plain_prices: { '1001': 400 } });
   assert.equal(s.plain_prices['1001'], 400); assert.equal(s.plain_prices['1005'], 370);
   assert.deepEqual(mergeSettings({}).plain_prices, { '1001': 385, '1002': 340, '1003': 450, '1005': 370, '1004': 750 });
+});
+
+test('catalog: plain colour photos (newest wins), S- codes apart from T- codes', () => {
+  const models = catalogModels(['1001'], [{ code: '1001', name: 'هودي', color: 'شانيه', available: 30 }, { code: '1001', name: 'هودي', color: 'اسود', available: 2 }], { '1001': 385 });
+  const m = withPlainPhotos(models, [
+    { code: 'S-1', model_code: '1001', color: 'شانية', created_at: '2026-12-10T10:00:00Z' },
+    { code: 'S-2', model_code: '1001', color: 'شانيه', created_at: '2026-12-11T10:00:00Z' },
+    { code: 'S-3', model_code: '1002', color: 'اسود', created_at: '2026-12-11T10:00:00Z' },
+  ], c => `/img/${c}`);
+  assert.deepEqual(m[0].colors, [{ color: 'شانيه', low: false, image: '/img/S-2' }, { color: 'اسود', low: true, pieces: 2 }]);
+  assert.equal(nextPlainCode(['T-101', 'S-4']), 'S-5');
+  assert.equal(nextDesignCode(['T-102', 'S-9']), 'T-103');
 });

@@ -1215,8 +1215,8 @@ export interface DesignView {
 }
 export interface CatalogPiece { code: string; name: string; colors: { color: string; available: number }[]; }
 export const designsApi = {
-  list: () => get<{ settings: CatalogSettings; pieces: CatalogPiece[]; designs: DesignView[] }>('/designs'),
-  upload: (image: string, model_code: string, color: string, title = '') => post<{ id: number; code: string }>('/designs', { image, model_code, color, title }),
+  list: () => get<{ settings: CatalogSettings; pieces: CatalogPiece[]; plain_pieces?: CatalogPiece[]; designs: DesignView[]; plain_photos?: { id: number; code: string; model_code: string; color: string; created_at: string }[] }>('/designs'),
+  upload: (image: string, model_code: string, color: string, title = '', plain = false) => post<{ id: number; code: string }>('/designs', { image, model_code, color, title, plain }),
   update: (id: number, data: { title?: string; active?: boolean; model_code?: string; color?: string }) => put<{ id: number }>(`/designs/${id}`, data),
   saveSettings: (data: { whatsapp?: string; prices?: Record<string, number>; plain_prices?: Record<string, number> }) => put<CatalogSettings>('/designs/settings', data),
 };

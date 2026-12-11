@@ -18,7 +18,7 @@ import { logAudit } from '../services/auditHelper';
 import { cairoToday } from '../services/charity';
 import { computeStockPositions } from '../services/readyStockPositions';
 import { normalizePhone } from '../services/customers';
-import { catalogModels, designOffer, designStats, designViews, mergeSettings, nextDesignCode, stockFlips, type CatalogSettings, type CatalogModel } from '../services/catalog';
+import { catalogModels, designOffer, designStats, designViews, mergeSettings, nextDesignCode, nextPlainCode, stockFlips, withPlainPhotos, type CatalogSettings, type CatalogModel } from '../services/catalog';
 
 const SETTINGS_KEY = 'catalog_settings';
 
@@ -52,7 +52,7 @@ async function stockColors(seasonId: number) {
 }
 
 async function views(sales: { designs: string; order_status: string; created_at: Date }[], settings: CatalogSettings, inStock: CatalogModel[]) {
-  let designs = await prisma.design.findMany({ select: { id: true, code: true, title: true, model_code: true, color: true, active: true, created_at: true, listed_at: true, out_of_stock: true } });
+  let designs = await prisma.design.findMany({ where: { plain: false }, select: { id: true, code: true, title: true, model_code: true, color: true, active: true, created_at: true, listed_at: true, out_of_stock: true } });
   // A colour that ran out and came back: the photo shows again on its own, listed afresh.
   const flips = stockFlips(designs, inStock);
   if (flips.length) {
@@ -63,6 +63,9 @@ async function views(sales: { designs: string; order_status: string; created_at:
   }
   return designViews(designs, designStats(sales, cairoToday(), settings.hide_after_days), cairoToday(), settings.hide_after_days);
 }
+
+const imageUrl = (code: string) => `/api/public/catalog/designs/${encodeURIComponent(code)}.jpg`;
+const plainPhotos = () => prisma.design.findMany({ where: { plain: true, active: true }, select: { id: true, code: true, model_code: true, color: true, created_at: true } });
 
 // ---------- public ----------
 export const publicCatalogRouter = Router();
@@ -83,7 +86,8 @@ publicCatalogRouter.get('/', async (_req, res) => {
       designs: shown.map(({ v: d, offer }) => ({ code: d.code, title: d.title, model_code: d.model_code, color: offer!.color, low: offer!.low, popular: d.popular, is_new: d.age_days < 3, image: `/api/public/catalog/designs/${encodeURIComponent(d.code)}.jpg` })),
       printable,
       ready: catalogModels(settings.ready, stock, settings.prices),
-      plain: catalogModels(settings.plain, stock, settings.plain_prices).map(m => ({ ...m, name: `${m.name} سادة` })),
+      plain: withPlainPhotos(catalogModels(settings.plain, stock, settings.plain_prices), await plainPhotos(), imageUrl)
+        .map(m => ({ ...m, name: `${m.name} سادة` })),
     });
   } catch (err) {
     console.error('public catalog failed', err);
@@ -117,7 +121,11 @@ designsRouter.get('/', async (_req, res) => {
     });
     const inStock = catalogModels(settings.printable, stock, settings.prices);
     const designs = (await views(sales, settings, inStock)).map(d => ({ ...d, in_stock: !!designOffer(d, inStock) }));
-    res.json({ settings, pieces, designs });
+    const plain_pieces = settings.plain.map(code => {
+      const rows = stock.filter(s => s.code === code);
+      return { code, name: rows[0]?.name ?? code, colors: rows.map(r => ({ color: r.color, available: r.available })) };
+    });
+    res.json({ settings, pieces, plain_pieces, designs, plain_photos: await plainPhotos() });
   } catch (err) {
     console.error('designs list failed', err);
     res.status(500).json({ message: 'خطأ في تحميل التصميمات' });
@@ -135,17 +143,18 @@ designsRouter.post('/', async (req: Request, res: Response) => {
   if (!isJpeg && !isPng && !isWebp) return res.status(400).json({ message: 'الصورة لازم تكون JPG أو PNG' });
   const model_code = String(req.body?.model_code ?? '').trim();
   const settings = await loadSettings();
-  if (!settings.printable.includes(model_code)) return res.status(400).json({ message: 'اختار القطعة اللي في الصورة (هودي / راوند / جاكيت / بربري)' });
+  const plain = req.body?.plain === true;
+  if (plain ? !settings.plain.includes(model_code) : !settings.printable.includes(model_code)) return res.status(400).json({ message: 'اختار القطعة اللي في الصورة' });
   const color = String(req.body?.color ?? '').trim().slice(0, 40);
   if (!color) return res.status(400).json({ message: 'اختار لون القطعة اللي في الصورة' });
   try {
     const codes = (await prisma.design.findMany({ select: { code: true } })).map(d => d.code);
-    const code = nextDesignCode(codes);
+    const code = plain ? nextPlainCode(codes) : nextDesignCode(codes);
     const d = await prisma.design.create({
-      data: { code, title: String(req.body?.title ?? '').slice(0, 120), model_code, color, image: buf, mime: isPng ? 'image/png' : isWebp ? 'image/webp' : 'image/jpeg', created_by: req.user?.username ?? '' },
-      select: { id: true, code: true, title: true, model_code: true, color: true },
+      data: { code, title: String(req.body?.title ?? '').slice(0, 120), model_code, color, plain, image: buf, mime: isPng ? 'image/png' : isWebp ? 'image/webp' : 'image/jpeg', created_by: req.user?.username ?? '' },
+      select: { id: true, code: true, title: true, model_code: true, color: true, plain: true },
     });
-    logAudit({ user: req.user, module: 'Catalog', action: 'CREATE', record_id: d.id, after_data: d, description: `تصميم جديد ${d.code}` });
+    logAudit({ user: req.user, module: 'Catalog', action: 'CREATE', record_id: d.id, after_data: d, description: d.plain ? `صورة سادة ${d.code}` : `تصميم جديد ${d.code}` });
     res.status(201).json(d);
   } catch (err) {
     console.error('design upload failed', err);
