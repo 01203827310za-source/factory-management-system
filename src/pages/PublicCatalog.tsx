@@ -1,0 +1,210 @@
+import { useEffect, useMemo, useState } from 'react';
+import { MessageCircle, Minus, Plus, ShoppingBag, X, Flame, Sparkles } from 'lucide-react';
+
+// The catalog shops open from a link — no login. Prices are per piece; orders go by the series (4 sizes).
+// The order is sent to the factory's WhatsApp, where the deposit is asked and the order confirmed.
+
+const API = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
+const ORIGIN = API.replace(/\/api\/?$/, '');
+const SERIES = 4;
+const fmt = (n: number) => n.toLocaleString('ar-EG');
+
+interface CModel { code: string; name: string; price: number; colors: { color: string; low: boolean }[]; }
+interface CDesign { code: string; title: string; popular: boolean; is_new: boolean; image: string; }
+interface Catalog { whatsapp: string; designs: CDesign[]; printable: CModel[]; ready: CModel[]; }
+interface Line { key: string; design: string | null; model: CModel; color: string; series: number; }
+
+function Stepper({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  return (
+    <div className="inline-flex items-center border border-gray-300 rounded-lg overflow-hidden">
+      <button type="button" aria-label="أقل" onClick={() => onChange(Math.max(1, value - 1))} className="px-2.5 py-1.5 hover:bg-gray-100"><Minus size={14} /></button>
+      <span className="px-3 text-sm font-bold min-w-[2.5rem] text-center">{fmt(value)}</span>
+      <button type="button" aria-label="أكتر" onClick={() => onChange(value + 1)} className="px-2.5 py-1.5 hover:bg-gray-100"><Plus size={14} /></button>
+    </div>
+  );
+}
+
+function Picker({ models, design, onAdd, onClose }: { models: CModel[]; design: CDesign | null; onAdd: (l: Omit<Line, 'key'>) => void; onClose: () => void }) {
+  const [model, setModel] = useState<CModel | null>(models.length === 1 ? models[0] : null);
+  const [color, setColor] = useState('');
+  const [series, setSeries] = useState(1);
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" dir="rtl">
+      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
+      <div className="relative bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-4 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between">
+          <h3 className="font-bold text-gray-800">{design ? `تصميم ${design.code}` : models[0]?.name}</h3>
+          <button onClick={onClose} aria-label="إغلاق" className="p-1.5 hover:bg-gray-100 rounded-full"><X size={18} /></button>
+        </div>
+        {design && <img src={`${ORIGIN}${design.image}`} alt={design.code} className="w-full max-h-72 object-contain rounded-xl bg-gray-50" />}
+        {models.length > 1 && (
+          <div>
+            <p className="text-sm text-gray-600 mb-1.5">اطبعه على</p>
+            <div className="grid grid-cols-3 gap-2">
+              {models.map(m => (
+                <button key={m.code} onClick={() => { setModel(m); setColor(''); }}
+                  className={`rounded-xl border px-2 py-2 text-sm ${model?.code === m.code ? 'border-[#1e3a5f] bg-[#1e3a5f] text-white' : 'border-gray-300 hover:bg-gray-50'}`}>
+                  <span className="block font-bold">{m.name}</span>
+                  <span className={`block text-xs ${model?.code === m.code ? 'text-white/80' : 'text-gray-500'}`}>{fmt(m.price)} ج</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {model && (
+          <div>
+            <p className="text-sm text-gray-600 mb-1.5">اللون</p>
+            <div className="flex flex-wrap gap-2">
+              {model.colors.map(c => (
+                <button key={c.color} onClick={() => setColor(c.color)}
+                  className={`rounded-full border px-3 py-1.5 text-sm ${color === c.color ? 'border-[#1e3a5f] bg-[#1e3a5f] text-white' : 'border-gray-300 hover:bg-gray-50'}`}>
+                  {c.color}{c.low && <span className="text-[10px] mr-1 opacity-70">آخر قطع</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {model && color && (
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-gray-600">عدد السريات <span className="text-xs text-gray-400">(السرية {SERIES} مقاسات)</span></p>
+              <p className="text-xs text-gray-500 mt-0.5">{fmt(series * SERIES)} قطعة × {fmt(model.price)} = <b className="text-gray-800">{fmt(series * SERIES * model.price)} ج</b></p>
+            </div>
+            <Stepper value={series} onChange={setSeries} />
+          </div>
+        )}
+        <button disabled={!model || !color} onClick={() => { if (model) { onAdd({ design: design?.code ?? null, model, color, series }); onClose(); } }}
+          className="w-full py-3 rounded-xl bg-[#1e3a5f] text-white font-bold disabled:opacity-40">
+          أضف للطلب
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export default function PublicCatalog() {
+  const [data, setData] = useState<Catalog | null>(null);
+  const [error, setError] = useState('');
+  const [picking, setPicking] = useState<{ design: CDesign | null; models: CModel[] } | null>(null);
+  const [cart, setCart] = useState<Line[]>([]);
+  const [showCart, setShowCart] = useState(false);
+  const [name, setName] = useState('');
+  const [city, setCity] = useState('');
+
+  useEffect(() => {
+    document.title = 'BAX — كتالوج الجملة';
+    fetch(`${API}/public/catalog`).then(r => r.ok ? r.json() : Promise.reject()).then(setData).catch(() => setError('الكتالوج مش متاح دلوقتي، جرّب كمان شوية'));
+  }, []);
+
+  const add = (l: Omit<Line, 'key'>) => setCart(prev => {
+    const key = `${l.design ?? ''}|${l.model.code}|${l.color}`;
+    const found = prev.find(x => x.key === key);
+    return found ? prev.map(x => x.key === key ? { ...x, series: x.series + l.series } : x) : [...prev, { ...l, key }];
+  });
+  const total = useMemo(() => cart.reduce((n, l) => n + l.series * SERIES * l.model.price, 0), [cart]);
+  const seriesCount = cart.reduce((n, l) => n + l.series, 0);
+
+  const message = () => [
+    'أهلاً، عايز أطلب من الكتالوج:',
+    ...cart.map(l => `• ${l.design ? `${l.design} على ` : ''}${l.model.name} ${l.color} — ${l.series} سرية (${l.series * SERIES} قطعة × ${l.model.price})`),
+    `الإجمالي: ${total.toLocaleString('en-US')} ج + الشحن`,
+    name.trim() ? `الاسم / المحل: ${name.trim()}` : '',
+    city.trim() ? `المحافظة: ${city.trim()}` : '',
+  ].filter(Boolean).join('\n');
+  const waHref = data?.whatsapp ? `https://wa.me/2${data.whatsapp}?text=${encodeURIComponent(message())}` : '';
+
+  if (error) return <div dir="rtl" className="min-h-screen flex items-center justify-center p-6 text-gray-500">{error}</div>;
+  if (!data) return <div dir="rtl" className="min-h-screen flex items-center justify-center text-gray-400">جاري التحميل...</div>;
+
+  return (
+    <div dir="rtl" className="min-h-screen bg-gray-50 pb-28">
+      <header className="bg-[#1e3a5f] text-white px-4 py-5">
+        <div className="max-w-5xl mx-auto">
+          <h1 className="text-2xl font-bold">BAX</h1>
+          <p className="text-sm text-white/80 mt-0.5">كتالوج الجملة للمحلات — اختار التصميم واللون وعدد السريات، والطلب يوصلنا على الواتساب</p>
+        </div>
+      </header>
+
+      <main className="max-w-5xl mx-auto px-4 py-5 space-y-8">
+        {data.designs.length > 0 && data.printable.length > 0 && (
+          <section>
+            <h2 className="text-lg font-bold text-gray-800 mb-1">🎨 التصميمات</h2>
+            <p className="text-xs text-gray-500 mb-3">
+              أي تصميم بيتطبع على: {data.printable.map(m => `${m.name} ${fmt(m.price)} ج`).join(' • ')} (سعر القطعة)
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+              {data.designs.map(d => (
+                <button key={d.code} onClick={() => setPicking({ design: d, models: data.printable })} className="text-right bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-md transition">
+                  <div className="relative aspect-square bg-gray-100">
+                    <img src={`${ORIGIN}${d.image}`} alt={d.code} loading="lazy" className="w-full h-full object-cover" />
+                    {d.popular && <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 text-[11px] bg-orange-500 text-white rounded-full px-2 py-0.5"><Flame size={11} /> الأكتر طلبًا</span>}
+                    {!d.popular && d.is_new && <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 text-[11px] bg-emerald-600 text-white rounded-full px-2 py-0.5"><Sparkles size={11} /> جديد</span>}
+                  </div>
+                  <div className="px-3 py-2 flex items-center justify-between">
+                    <span className="font-bold text-gray-800 text-sm">{d.code}</span>
+                    <span className="text-xs text-[#1e3a5f]">اطلب</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {data.ready.length > 0 && (
+          <section>
+            <h2 className="text-lg font-bold text-gray-800 mb-3">✅ جاهز للشحن</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {data.ready.map(m => (
+                <div key={m.code} className="bg-white rounded-xl border border-gray-200 p-4 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-bold text-gray-800">{m.name}</p>
+                    <p className="text-sm text-[#1e3a5f] font-bold">{fmt(m.price)} ج <span className="text-xs text-gray-400 font-normal">القطعة</span></p>
+                    <p className="text-xs text-gray-500 mt-0.5 truncate">{m.colors.map(c => c.color).join('، ')}</p>
+                  </div>
+                  <button onClick={() => setPicking({ design: null, models: [m] })} className="shrink-0 px-3 py-2 rounded-lg bg-[#1e3a5f] text-white text-sm">اطلب</button>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {data.designs.length === 0 && data.ready.length === 0 && <p className="text-center text-gray-400 py-16">الكتالوج بيتجهز — ارجع كمان شوية</p>}
+      </main>
+
+      {picking && <Picker models={picking.models} design={picking.design} onAdd={add} onClose={() => setPicking(null)} />}
+
+      {cart.length > 0 && (
+        <div className="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-gray-200 shadow-lg">
+          <div className="max-w-5xl mx-auto px-4 py-3">
+            {showCart && (
+              <div className="space-y-2 mb-3 max-h-[50vh] overflow-y-auto">
+                {cart.map(l => (
+                  <div key={l.key} className="flex items-center justify-between gap-2 text-sm">
+                    <span className="min-w-0 truncate">{l.design ? `${l.design} على ` : ''}{l.model.name} {l.color}</span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Stepper value={l.series} onChange={v => setCart(prev => prev.map(x => x.key === l.key ? { ...x, series: v } : x))} />
+                      <button aria-label="شيل" onClick={() => setCart(prev => prev.filter(x => x.key !== l.key))} className="p-1 text-gray-400 hover:text-red-600"><X size={16} /></button>
+                    </div>
+                  </div>
+                ))}
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <input value={name} onChange={e => setName(e.target.value)} placeholder="اسمك / اسم المحل" className="border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+                  <input value={city} onChange={e => setCity(e.target.value)} placeholder="المحافظة" className="border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+                </div>
+              </div>
+            )}
+            <div className="flex items-center gap-3">
+              <button onClick={() => setShowCart(s => !s)} className="flex items-center gap-2 text-sm text-gray-700 min-w-0">
+                <ShoppingBag size={18} />
+                <span className="truncate">{fmt(seriesCount)} سرية • <b>{fmt(total)} ج</b></span>
+              </button>
+              {waHref
+                ? <a href={waHref} target="_blank" rel="noopener noreferrer" className="mr-auto inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-green-600 text-white font-bold text-sm whitespace-nowrap"><MessageCircle size={16} /> اطلب على واتساب</a>
+                : <span className="mr-auto text-xs text-gray-400">رقم الطلب لسه ما اتحطش</span>}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

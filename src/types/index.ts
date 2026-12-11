@@ -51,6 +51,7 @@ export interface Sale {
   delivery_method: string;
   mobile: string;
   warehouse: string;
+  designs?: string;
   shipping_collected: number;
   /** YYYY-MM-DD the shipping payout was confirmed; null for orders confirmed before this was recorded. */
   shipping_collected_date?: string | null;
@@ -409,7 +410,7 @@ export interface AppUser {
   created_at: string;
 }
 
-export type Page = 'dashboard' | 'sales' | 'expenses' | 'readyStock' | 'fabric' | 'accessories' | 'cutting' | 'modelProd' | 'clientAccts' | 'debts' | 'financialCenter' | 'fixedAssets' | 'reports' | 'payroll' | 'auditLog' | 'aiAssistant' | 'customers' | 'productionPlan' | 'modelCosts';
+export type Page = 'dashboard' | 'sales' | 'expenses' | 'readyStock' | 'fabric' | 'accessories' | 'cutting' | 'modelProd' | 'clientAccts' | 'debts' | 'financialCenter' | 'fixedAssets' | 'reports' | 'payroll' | 'auditLog' | 'aiAssistant' | 'customers' | 'productionPlan' | 'modelCosts' | 'catalogAdmin';
 
 // ===== ATTENDANCE & PAYROLL =====
 export interface Employee {

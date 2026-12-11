@@ -7,6 +7,8 @@ import Sales from './pages/Sales';
 import Customers from './pages/Customers';
 import ProductionPlan from './pages/ProductionPlan';
 import ModelCosts from './pages/ModelCosts';
+import CatalogAdmin from './pages/CatalogAdmin';
+import PublicCatalog from './pages/PublicCatalog';
 import Expenses from './pages/Expenses';
 import ReadyStock from './pages/ReadyStock';
 import FabricWarehouse from './pages/FabricWarehouse';
@@ -38,6 +40,7 @@ function getPageFromHash(): ExtendedPage {
   switch (hash) {
     case 'sales': return 'sales';
     case 'customers': return 'customers';
+    case 'catalog-admin': return 'catalogAdmin';
     case 'expenses': return 'expenses';
     case 'ready-stock': return 'readyStock';
     case 'fabric': return 'fabric';
@@ -68,6 +71,7 @@ function toHash(page: ExtendedPage) {
     case 'modelProd': return '#model-prod';
     case 'productionPlan': return '#production-plan';
     case 'modelCosts': return '#model-costs';
+    case 'catalogAdmin': return '#catalog-admin';
     case 'clientAccts': return '#client-accounts';
     case 'financialCenter': return '#financial-center';
     case 'fixedAssets': return '#fixed-assets';
@@ -89,6 +93,7 @@ const FIRST_ALLOWED_PAGE_ORDER: ExtendedPage[] = [
   'modelCosts',
   'sales',
   'customers',
+  'catalogAdmin',
   'expenses',
   'debts',
   'clientAccts',
@@ -111,6 +116,7 @@ function pagePermission(page: ExtendedPage) {
     dashboard: 'dashboard.view',
     sales: 'sales.view',
     customers: 'sales.view',
+    catalogAdmin: 'sales.view',
     expenses: 'expenses.view',
     readyStock: 'ready_stock.view',
     fabric: 'fabric.view',
@@ -144,6 +150,7 @@ function PageRenderer({ page }: { page: ExtendedPage }) {
     case 'dashboard': return <Dashboard />;
     case 'sales': return <Sales />;
     case 'customers': return <Customers />;
+    case 'catalogAdmin': return <CatalogAdmin />;
     case 'expenses': return <Expenses />;
     case 'readyStock': return <ReadyStock />;
     case 'fabric': return <FabricWarehouse />;
@@ -578,6 +585,8 @@ function AppContent() {
 }
 
 export default function App() {
+  // The shops' catalog link (#catalog) opens without login.
+  if (typeof window !== 'undefined' && /^#\/?catalog$/i.test(window.location.hash)) return <PublicCatalog />;
   return (
     <AuthProvider>
       <ToastProvider>

@@ -1,0 +1,92 @@
+// ============================================
+// الكتالوج (pure; routes load rows).
+//   • a design (T-101…) is printed on the plain stock pieces when ordered
+//   • an order says which designs it is for in sales.designs ("T-104, T-107")
+//   • the catalog shows: designs (best sellers first; a design nobody ordered in N days, and older than N days,
+//     is hidden on its own — not deleted), the printable plain pieces with the colours in stock, and ready models
+// ============================================
+
+export interface CatalogSettings {
+  whatsapp: string;                         // 01XXXXXXXXX
+  prices: Record<string, number>;           // per piece, by model code
+  printable: string[];                      // plain pieces a design is printed on
+  ready: string[];                          // sold as they are (pre-printed / plain)
+  hide_after_days: number;
+}
+export const DEFAULT_SETTINGS: CatalogSettings = {
+  whatsapp: '',
+  prices: { '1001': 490, '1002': 410, '1003': 520, '1006': 385, '1007': 385, '1008': 385, '1005': 370, '1004': 750 },
+  printable: ['1001', '1002', '1003'],
+  ready: ['1006', '1008', '1007', '1005', '1004'],
+  hide_after_days: 14,
+};
+export function mergeSettings(raw: unknown): CatalogSettings {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<CatalogSettings>;
+  return {
+    whatsapp: typeof r.whatsapp === 'string' ? r.whatsapp : DEFAULT_SETTINGS.whatsapp,
+    prices: { ...DEFAULT_SETTINGS.prices, ...(r.prices ?? {}) },
+    printable: Array.isArray(r.printable) ? r.printable.map(String) : DEFAULT_SETTINGS.printable,
+    ready: Array.isArray(r.ready) ? r.ready.map(String) : DEFAULT_SETTINGS.ready,
+    hide_after_days: Number.isFinite(Number(r.hide_after_days)) && Number(r.hide_after_days) >= 3 ? Number(r.hide_after_days) : DEFAULT_SETTINGS.hide_after_days,
+  };
+}
+
+const AR = '٠١٢٣٤٥٦٧٨٩';
+const toLatin = (s: string) => s.replace(/[٠-٩]/g, d => String(AR.indexOf(d)));
+/** "t104، T-107 , ت-٩٩" → ["T-104","T-107","T-99"] (unique, in order). */
+export function parseDesignCodes(raw: string | null | undefined): string[] {
+  const out: string[] = [];
+  for (const m of toLatin(String(raw ?? '')).matchAll(/(?:^|[^a-z0-9])(?:t|ت)\s*-?\s*(\d{1,5})/gi)) {
+    const code = `T-${Number(m[1])}`;
+    if (!out.includes(code)) out.push(code);
+  }
+  return out;
+}
+export const nextDesignCode = (codes: string[]) => `T-${codes.reduce((n, c) => Math.max(n, Number(c.replace(/\D/g, '')) || 100), 100) + 1}`;
+
+type SaleRow = { designs?: string | null; order_status: string; created_at: Date | string };
+const cairoYmd = (d: Date | string) => new Date(new Date(d).getTime() + 2 * 3600_000).toISOString().slice(0, 10);
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400_000);
+
+export interface DesignStat { orders_recent: number; orders_total: number; last_order: string | null; }
+export function designStats(sales: SaleRow[], today: string, days: number): Map<string, DesignStat> {
+  const out = new Map<string, DesignStat>();
+  for (const s of sales) {
+    if (s.order_status === 'تم الإلغاء') continue;
+    const d = cairoYmd(s.created_at);
+    for (const code of parseDesignCodes(s.designs)) {
+      const st = out.get(code) ?? { orders_recent: 0, orders_total: 0, last_order: null };
+      st.orders_total++;
+      if (daysBetween(d, today) < days) st.orders_recent++;
+      if (!st.last_order || d > st.last_order) st.last_order = d;
+      out.set(code, st);
+    }
+  }
+  return out;
+}
+
+export interface DesignRow { id: number; code: string; title: string; active: boolean; created_at: Date | string; }
+export interface DesignView extends DesignRow, DesignStat { age_days: number; shown: boolean; hidden_reason: '' | 'manual' | 'no_orders'; popular: boolean; }
+export function designViews(designs: DesignRow[], stats: Map<string, DesignStat>, today: string, hideAfter: number): DesignView[] {
+  const views = designs.map(d => {
+    const st = stats.get(d.code) ?? { orders_recent: 0, orders_total: 0, last_order: null };
+    const age = Math.max(0, daysBetween(cairoYmd(d.created_at), today));
+    const stale = age >= hideAfter && st.orders_recent === 0;
+    const hidden_reason: DesignView['hidden_reason'] = !d.active ? 'manual' : stale ? 'no_orders' : '';
+    return { ...d, ...st, age_days: age, shown: hidden_reason === '', hidden_reason, popular: false };
+  });
+  // the top three by recent orders get the 🔥
+  [...views].filter(v => v.shown && v.orders_recent > 0).sort((a, b) => b.orders_recent - a.orders_recent).slice(0, 3).forEach(v => { v.popular = true; });
+  return views.sort((a, b) => Number(b.shown) - Number(a.shown) || b.orders_recent - a.orders_recent || String(b.created_at).localeCompare(String(a.created_at)));
+}
+
+export interface StockColor { code: string; name: string; color: string; available: number; }
+export interface CatalogModel { code: string; name: string; price: number; colors: { color: string; low: boolean }[]; }
+export function catalogModels(codes: string[], stock: StockColor[], prices: Record<string, number>): CatalogModel[] {
+  return codes.map(code => {
+    const rows = stock.filter(s => s.code === code);
+    const colors = rows.filter(r => r.available > 0).sort((a, b) => b.available - a.available)
+      .map(r => ({ color: r.color, low: r.available < 4 }));
+    return { code, name: rows[0]?.name ?? code, price: Number(prices[code]) || 0, colors };
+  }).filter(m => m.price > 0 && m.colors.length > 0);
+}

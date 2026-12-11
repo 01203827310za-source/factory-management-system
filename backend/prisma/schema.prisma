@@ -170,6 +170,8 @@ model Sale {
   deposit_receiver   String   @default("")
   remaining          Float    @default(0)
   shipping_number    String   @default("")
+  // Catalog designs this order is for, e.g. "T-104, T-107" (printed on the plain stock pieces).
+  designs            String   @default("")
   order_status       String   @default("لم يتم الصرف")
   delivery_method    String   @default("")
   mobile             String   @default("")
@@ -909,4 +911,19 @@ model ModelCost {
 
   @@unique([season_id, model_code])
   @@map("model_costs")
+}
+
+// Catalog designs (التصميمات): the printed looks shown to shops. Stock holds plain pieces; a design is printed
+// on them when ordered. The image is stored here (compressed JPEG, a few hundred KB).
+model Design {
+  id         Int      @id @default(autoincrement())
+  code       String   @unique          // T-101, T-102…
+  title      String   @default("")
+  image      Bytes
+  mime       String   @default("image/jpeg")
+  active     Boolean  @default(true)    // false = taken out of the catalog by hand
+  created_by String   @default("")
+  created_at DateTime @default(now())
+
+  @@map("designs")
 }

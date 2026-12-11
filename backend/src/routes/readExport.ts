@@ -20,7 +20,7 @@ const router = Router();
 
 // Tables that must never be exported.
 // AppSetting holds the server's private Web Push key; PushSubscription holds browser endpoints.
-const BLOCKED = new Set(['User', 'Role', 'Permission', 'RolePermission', 'UserPermission', 'AppSetting', 'PushSubscription']);
+const BLOCKED = new Set(['User', 'Role', 'Permission', 'RolePermission', 'UserPermission', 'AppSetting', 'PushSubscription', 'Design']);
 
 const models = Prisma.dmmf.datamodel.models.filter(m => !BLOCKED.has(m.name));
 const byName = new Map(models.map(m => [m.name.toLowerCase(), m]));

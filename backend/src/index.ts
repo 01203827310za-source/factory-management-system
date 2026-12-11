@@ -25,6 +25,7 @@ import notificationsRouter from './routes/notifications';
 import productionPlanRouter from './routes/productionPlan';
 import modelCostsRouter from './routes/modelCosts';
 import lateWaybillsRouter from './routes/lateWaybills';
+import { publicCatalogRouter, designsRouter } from './routes/catalog';
 import { startNotificationScheduler } from './services/notificationScheduler';
 import { authenticate, requireRoutePermission } from './middleware/auth';
 import { syncDefaultRbac } from './services/rbacService';
@@ -59,6 +60,8 @@ app.get('/api/health', (_req, res) => {
 app.use('/api/read-export', readExportRouter);
 // Two-step write bridge for the assistant (ASSISTANT_WRITE_KEY); off when unset.
 app.use('/api/assistant-write', assistantWriteRouter);
+// The catalog shops open — no login. Read-only: designs, prices, colours in stock.
+app.use('/api/public/catalog', publicCatalogRouter);
 
 app.use('/api', (req, res, next) => {
   if (req.path === '/auth/login') return next();
@@ -75,6 +78,7 @@ app.use('/api/notifications', notificationsRouter);
 app.use('/api/production-plan', productionPlanRouter);
 app.use('/api/model-costs', modelCostsRouter);
 app.use('/api/late-waybills', lateWaybillsRouter);
+app.use('/api/designs', designsRouter);
 app.use('/api/expenses', expensesRouter);
 app.use('/api/ready-stock', readyStockRouter);
 app.use('/api/ready-stock', readyStockAdjustRouter);

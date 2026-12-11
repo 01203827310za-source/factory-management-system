@@ -109,7 +109,7 @@ setReadyStock(stock);
     ...slotFields(),
     invoice_value: 0, deposit_paid: 0, deposit_receiver: '',
     shipping_number: '', order_status: 'تم الصرف' as Sale['order_status'],
-    delivery_method: DELIVERY_METHODS[0], warehouse: '', shipping_collected: 0, shipping_collected_date: '',
+    delivery_method: DELIVERY_METHODS[0], warehouse: '', designs: '', shipping_collected: 0, shipping_collected_date: '',
   };
   const [form, setForm] = useState(emptyForm);
   // Slots beyond the default 5 that the user opened with «إضافة موديل»; an order that already uses more always shows them.
@@ -164,7 +164,7 @@ readyStock.forEach((s: any) => {
       shipping_number: sale.shipping_number,
       // An order held for missing pieces reopens with the status the user chose, so a plain Save retries the shipment.
       order_status: ((sale.order_status === 'تم الحجز' && sale.requested_status) ? sale.requested_status : sale.order_status) as Sale['order_status'],
-      delivery_method: sale.delivery_method, warehouse: sale.warehouse, shipping_collected: sale.shipping_collected,
+      delivery_method: sale.delivery_method, warehouse: sale.warehouse, designs: sale.designs ?? '', shipping_collected: sale.shipping_collected,
       shipping_collected_date: sale.shipping_collected_date || '',
     });
     setModalOpen(true);
@@ -222,7 +222,7 @@ readyStock.forEach((s: any) => {
       invoice_value: form.invoice_value, deposit_paid: form.deposit_paid,
       deposit_receiver: form.deposit_receiver,
       shipping_number: form.shipping_number, order_status: form.order_status,
-      delivery_method: form.delivery_method, warehouse: form.warehouse, shipping_collected: form.shipping_collected,
+      delivery_method: form.delivery_method, warehouse: form.warehouse, designs: form.designs ?? '', shipping_collected: form.shipping_collected,
       // Blank → the server stamps today (new payout) or keeps the stored date (amount correction).
       shipping_collected_date: form.shipping_collected_date || undefined,
       cancel_reason: form.order_status === 'تم الإلغاء' && cancelReason.trim() ? cancelReason.trim() : undefined,
@@ -739,6 +739,10 @@ await loadData();(returnForm);
           <div>
             <label className={labelClass}>المخزن</label>
             <input className={inputClass} value={form.warehouse} onChange={e => setForm({...form, warehouse: e.target.value})} />
+          </div>
+          <div className="md:col-span-2">
+            <label className={labelClass}>التصميمات (من الكتالوج)</label>
+            <input className={inputClass} placeholder="T-104, T-107" value={form.designs ?? ''} onChange={e => setForm({...form, designs: e.target.value})} />
           </div>
         </div>
 

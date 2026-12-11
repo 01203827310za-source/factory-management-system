@@ -166,6 +166,8 @@ const apiModuleBySegment: Record<string, string> = {
   'model-costs': 'model_prod',
   // Late waybills are a read-only view of the orders.
   'late-waybills': 'sales',
+  // Catalog designs: list = sales.view, upload = sales.create, edit / settings = sales.edit.
+  designs: 'sales',
   debts: 'debts',
   'client-accounts': 'client_accounts',
   returns: 'returns',

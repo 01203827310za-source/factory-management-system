@@ -1,0 +1,160 @@
+import { useEffect, useRef, useState } from 'react';
+import { Copy, Eye, EyeOff, RefreshCw, Upload, Flame } from 'lucide-react';
+import { designsApi, type DesignView, type CatalogSettings } from '../services/api';
+import { useToast } from '../components/Toast';
+import { useAuth } from '../contexts/AuthContext';
+
+const API = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
+const ORIGIN = API.replace(/\/api\/?$/, '');
+const fmt = (n: number) => n.toLocaleString('ar-EG');
+const PRICE_LABELS: Record<string, string> = {
+  '1001': 'هودي مطبوع', '1002': 'راوند مطبوع', '1003': 'جاكيت مطبوع', '1006': 'بربري', '1008': 'فيك فريندز', '1007': 'ريبرسنت', '1005': 'بنطلون سادة', '1004': 'ترنج',
+};
+
+/** Shrinks a photo to ≤1080px JPEG so the catalog loads fast on a phone. */
+async function compress(file: File): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = url; });
+    const scale = Math.min(1, 1080 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+    c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.82);
+  } finally { URL.revokeObjectURL(url); }
+}
+
+export default function CatalogAdmin() {
+  const toast = useToast();
+  const { can } = useAuth();
+  const [designs, setDesigns] = useState<DesignView[]>([]);
+  const [settings, setSettings] = useState<CatalogSettings | null>(null);
+  const [whatsapp, setWhatsapp] = useState('');
+  const [prices, setPrices] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(0);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const link = `${window.location.origin}/#catalog`;
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const r = await designsApi.list();
+      setDesigns(r.designs); setSettings(r.settings); setWhatsapp(r.settings.whatsapp);
+      setPrices(Object.fromEntries(Object.entries(r.settings.prices).map(([k, v]) => [k, String(v)])));
+    } catch (e: unknown) { toast('error', e instanceof Error ? e.message : 'خطأ في التحميل'); }
+    finally { setLoading(false); }
+  };
+  useEffect(() => { load(); }, []);
+
+  const upload = async (files: FileList | null) => {
+    if (!files?.length) return;
+    let done = 0;
+    setUploading(files.length);
+    for (const f of Array.from(files)) {
+      try { const img = await compress(f); const d = await designsApi.upload(img); done++; toast('success', `اتضاف ${d.code}`); }
+      catch (e: unknown) { toast('error', `${f.name}: ${e instanceof Error ? e.message : 'خطأ'}`); }
+      setUploading(n => n - 1);
+    }
+    if (fileRef.current) fileRef.current.value = '';
+    if (done) load();
+  };
+
+  const saveSettings = async () => {
+    try {
+      await designsApi.saveSettings({ whatsapp, prices: Object.fromEntries(Object.entries(prices).map(([k, v]) => [k, Number(v) || 0])) });
+      toast('success', 'اتحفظت إعدادات الكتالوج'); load();
+    } catch (e: unknown) { toast('error', e instanceof Error ? e.message : 'خطأ في الحفظ'); }
+  };
+
+  const toggle = async (d: DesignView) => {
+    try { await designsApi.update(d.id, { active: !d.active }); load(); }
+    catch (e: unknown) { toast('error', e instanceof Error ? e.message : 'خطأ'); }
+  };
+
+  const shown = designs.filter(d => d.shown).length;
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-800">🛍️ الكتالوج</h1>
+          <p className="text-sm text-gray-500">التصميمات اللي المحلات بتشوفها وتطلب منها</p>
+        </div>
+        <button onClick={load} disabled={loading} className="p-2 text-gray-500 hover:bg-gray-100 rounded-lg" title="تحديث">
+          <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+        </button>
+      </div>
+
+      <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="flex-1 min-w-0">
+          <p className="font-bold text-gray-800 text-sm">لينك الكتالوج — حطه في البايو والحالات والجروب</p>
+          <p className="text-xs text-gray-600 truncate" dir="ltr" style={{ textAlign: 'right' }}>{link}</p>
+        </div>
+        <div className="flex gap-2 shrink-0">
+          <button onClick={() => navigator.clipboard.writeText(link).then(() => toast('success', 'اتنسخ اللينك'))} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm bg-[#1e3a5f] text-white rounded-lg"><Copy size={14} /> انسخ</button>
+          <a href={link} target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 text-sm border border-blue-300 text-blue-700 rounded-lg">افتحه</a>
+        </div>
+      </div>
+
+      {can('sales.create') && (
+        <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-2">
+          <p className="font-bold text-gray-800 text-sm">ارفع تصميمات جديدة</p>
+          <p className="text-xs text-gray-500">اختار صورة أو أكتر من الموبايل — كل صورة بتاخد رقم لوحدها (T-101، T-102…). اكتب الرقم ده في الأوردر لما حد يطلبه.</p>
+          <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={e => upload(e.target.files)} />
+          <button onClick={() => fileRef.current?.click()} disabled={uploading > 0} className="inline-flex items-center gap-1.5 px-4 py-2 text-sm bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 disabled:opacity-50">
+            <Upload size={15} /> {uploading > 0 ? `بيترفع... (${fmt(uploading)})` : 'اختار الصور'}
+          </button>
+        </div>
+      )}
+
+      <div>
+        <p className="text-sm text-gray-600 mb-2">{fmt(shown)} تصميم ظاهر من {fmt(designs.length)} — اللي ما اتطلبش في آخر {fmt(settings?.hide_after_days ?? 14)} يوم بيستخبى لوحده</p>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          {designs.map(d => (
+            <div key={d.id} className={`bg-white rounded-xl border overflow-hidden ${d.shown ? 'border-gray-200' : 'border-gray-200 opacity-60'}`}>
+              <div className="relative aspect-square bg-gray-100">
+                <img src={`${ORIGIN}/api/public/catalog/designs/${encodeURIComponent(d.code)}.jpg`} alt={d.code} loading="lazy" className="w-full h-full object-cover" />
+                {d.popular && <span className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 text-[10px] bg-orange-500 text-white rounded-full px-1.5 py-0.5"><Flame size={10} /> الأكتر</span>}
+              </div>
+              <div className="p-2 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-sm text-gray-800">{d.code}</span>
+                  {can('sales.edit') && (
+                    <button onClick={() => toggle(d)} title={d.active ? 'شيله من الكتالوج' : 'رجّعه'} className="p-1 text-gray-500 hover:bg-gray-100 rounded">
+                      {d.active ? <Eye size={15} /> : <EyeOff size={15} />}
+                    </button>
+                  )}
+                </div>
+                <p className="text-[11px] text-gray-500">{fmt(d.orders_recent)} أوردر في آخر {fmt(settings?.hide_after_days ?? 14)} يوم • {fmt(d.orders_total)} كلهم</p>
+                {!d.shown && <p className="text-[11px] text-red-600">{d.hidden_reason === 'manual' ? 'مشلته بإيدك' : 'مستخبي — ما اتطلبش'}</p>}
+              </div>
+            </div>
+          ))}
+        </div>
+        {!loading && designs.length === 0 && <p className="text-center text-gray-400 py-10">لسه مفيش تصميمات — ارفع أول صورة</p>}
+      </div>
+
+      {settings && can('sales.edit') && (
+        <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-3">
+          <p className="font-bold text-gray-800 text-sm">إعدادات الكتالوج</p>
+          <label className="block">
+            <span className="text-xs text-gray-600">رقم الواتساب اللي الطلبات توصله</span>
+            <input value={whatsapp} onChange={e => setWhatsapp(e.target.value)} placeholder="01XXXXXXXXX" inputMode="tel"
+              className="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm" dir="ltr" />
+          </label>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {Object.keys(PRICE_LABELS).map(code => (
+              <label key={code} className="block">
+                <span className="text-xs text-gray-600">{PRICE_LABELS[code]} (القطعة)</span>
+                <input type="number" min="0" value={prices[code] ?? ''} onChange={e => setPrices(p => ({ ...p, [code]: e.target.value }))}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm" />
+              </label>
+            ))}
+          </div>
+          <button onClick={saveSettings} className="px-4 py-2 text-sm bg-[#1e3a5f] text-white rounded-lg">احفظ</button>
+        </div>
+      )}
+    </div>
+  );
+}
