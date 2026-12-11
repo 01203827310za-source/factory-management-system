@@ -16,9 +16,9 @@ export interface CatalogSettings {
 }
 export const DEFAULT_SETTINGS: CatalogSettings = {
   whatsapp: '01055521381',
-  prices: { '1001': 490, '1002': 410, '1003': 520, '1006': 385, '1007': 385, '1008': 385, '1005': 370, '1004': 750 },
+  prices: { '1001': 490, '1002': 410, '1003': 520 },
   printable: ['1001', '1002', '1003'],
-  ready: ['1006', '1008', '1007', '1005', '1004'],
+  ready: [],                                // no "ready to ship" section — the catalog is the photos only
   hide_after_days: 14,
 };
 export function mergeSettings(raw: unknown): CatalogSettings {

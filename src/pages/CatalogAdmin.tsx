@@ -9,7 +9,7 @@ const ORIGIN = API.replace(/\/api\/?$/, '');
 const fmt = (n: number) => n.toLocaleString('ar-EG');
 const PIECES: { code: string; name: string }[] = [{ code: '1001', name: 'هودي' }, { code: '1002', name: 'راوند' }, { code: '1003', name: 'جاكيت' }];
 const PRICE_LABELS: Record<string, string> = {
-  '1001': 'هودي مطبوع', '1002': 'راوند مطبوع', '1003': 'جاكيت مطبوع', '1006': 'بربري', '1008': 'فيك فريندز', '1007': 'ريبرسنت', '1005': 'بنطلون سادة', '1004': 'ترنج',
+  '1001': 'هودي مطبوع', '1002': 'راوند مطبوع', '1003': 'جاكيت مطبوع',
 };
 
 /** Shrinks a photo to ≤1080px JPEG so the catalog loads fast on a phone. */

@@ -128,7 +128,7 @@ export default function PublicCatalog() {
       </header>
 
       <main className="max-w-5xl mx-auto px-4 py-5 space-y-8">
-        {data.designs.length > 0 && data.printable.length > 0 && (
+        {data.designs.length > 0 && (
           <section>
             <h2 className="text-lg font-bold text-gray-800 mb-2">🎨 الموديلات المطبوعة</h2>
             <div className="flex flex-wrap gap-2 mb-3">
@@ -164,25 +164,7 @@ export default function PublicCatalog() {
           </section>
         )}
 
-        {data.ready.length > 0 && (
-          <section>
-            <h2 className="text-lg font-bold text-gray-800 mb-3">✅ جاهز للشحن</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {data.ready.map(m => (
-                <div key={m.code} className="bg-white rounded-xl border border-gray-200 p-4 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-bold text-gray-800">{m.name}</p>
-                    <p className="text-sm text-[#1e3a5f] font-bold">{fmt(m.price)} ج <span className="text-xs text-gray-400 font-normal">القطعة</span></p>
-                    <p className="text-xs text-gray-500 mt-0.5 truncate">{m.colors.map(c => c.color).join('، ')}</p>
-                  </div>
-                  <button onClick={() => setPicking({ design: null, models: [m] })} className="shrink-0 px-3 py-2 rounded-lg bg-[#1e3a5f] text-white text-sm">اطلب</button>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {data.designs.length === 0 && data.ready.length === 0 && <p className="text-center text-gray-400 py-16">الكتالوج بيتجهز — ارجع كمان شوية</p>}
+        {data.designs.length === 0 && <p className="text-center text-gray-400 py-16">الكتالوج بيتجهز — ارجع كمان شوية</p>}
       </main>
 
       {picking && <Picker models={picking.models} design={picking.design} onAdd={add} onClose={() => setPicking(null)} />}
