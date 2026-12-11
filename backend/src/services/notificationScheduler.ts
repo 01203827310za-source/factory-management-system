@@ -10,6 +10,7 @@ import { cairoToday } from './charity';
 import { computeStockPositions } from './readyStockPositions';
 import { lowStock, lowStockAlert, preparingMessage, preparingOrders, stockAdviceMessage, stockLines } from './stockAlerts';
 import { sendPush } from './pushService';
+import { buildProductionPlan, planSummary } from './productionPlan';
 
 export const DAILY_HOUR = Number(process.env.NOTIFY_DAILY_HOUR ?? 10); // 10 AM Cairo
 const TICK_MS = 15 * 60_000;
@@ -29,13 +30,14 @@ export async function snapshot() {
   ]);
   const ctx = computeStockPositions({ readyStock, modelProds, sales, returns_ });
   const today = cairoToday();
-  return { today, lines: stockLines(ctx, sales, today), orders: preparingOrders(ctx, sales, today) };
+  const plan = buildProductionPlan({ ctx, sales, returns_, today });
+  return { today, lines: stockLines(ctx, sales, today), orders: preparingOrders(ctx, sales, today), plan };
 }
 
 export async function dailyMessages() {
   const s = await snapshot();
   if (!s) return [];
-  return [preparingMessage(s.orders), stockAdviceMessage(s.lines)].filter((m): m is NonNullable<typeof m> => !!m);
+  return [preparingMessage(s.orders), stockAdviceMessage(s.lines, planSummary(s.plan))].filter((m): m is NonNullable<typeof m> => !!m);
 }
 
 async function runDaily(today: string) {

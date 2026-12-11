@@ -17,5 +17,6 @@ import './stockReconciliation.test';
 import './saleSlots.test';
 import './customers.test';
 import './stockAlerts.test';
+import './productionPlan.test';
 
 runAll();

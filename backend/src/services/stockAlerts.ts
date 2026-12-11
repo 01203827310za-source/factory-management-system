@@ -134,22 +134,25 @@ export function preparingMessage(orders: PreparingOrder[]): PushMessage | null {
   };
 }
 
-export function stockAdviceMessage(lines: StockLine[]): PushMessage | null {
+/** `planLine` (from the production plan) replaces the simpler «fast movers» line when given. */
+export function stockAdviceMessage(lines: StockLine[], planLine?: string | null): PushMessage | null {
   const low = lowStock(lines).slice(0, 4);
   const big = bigStock(lines).slice(0, 3);
-  const fast = fastMovers(lines).filter(f => !low.some(l => l.key === f.key)).slice(0, 2);
+  const fast = planLine ? [] : fastMovers(lines).filter(f => !low.some(l => l.key === f.key)).slice(0, 2);
   const parts: string[] = [];
+  if (planLine) parts.push(planLine);
   if (low.length) parts.push(`⚠️ قرب يخلص: ${low.map(l => `${label(l)} (${l.available}${l.pending ? ` وناقص ${l.pending}` : ''})`).join('، ')}`);
   if (fast.length) parts.push(`🔥 بيتباع بسرعة — جهّز تشغيلة: ${fast.map(l => `${label(l)} (باقي ${l.available}، اتباع ${l.sold14} في أسبوعين)`).join('، ')}`);
   if (big.length) parts.push(`💡 ركّز على بيع: ${big.map(l => `${label(l)} ${l.available} قطعة ≈ ${fmt(l.available * l.unit_cost)} ج واقفين${l.cover_days ? ` (تخلص في ${l.cover_days} يوم)` : ' (ما اتباعش منه في أسبوعين)'}`).join('، ')}`);
   if (!parts.length) return null;
-  return { title: '📊 المخزون النهارده', body: parts.join('\n'), url: '/#readyStock', tag: 'daily-stock' };
+  return { title: '📊 المخزون النهارده', body: parts.join('\n'), url: planLine ? '/#production-plan' : '/#ready-stock', tag: 'daily-stock' };
 }
 
 /** Immediate alert for items that just became low (the caller drops keys already alerted in the last day). */
 export function lowStockAlert(newlyLow: StockLine[]): PushMessage | null {
   if (!newlyLow.length) return null;
-  const body = newlyLow.slice(0, 5).map(l =>
-    `${label(l)}: فاضل ${l.available}${l.pending ? ` — وفيه أوردر مستني ${l.pending}` : ''}`).join('\n');
-  return { title: '⚠️ موديل قرب يخلص', body, url: '/#readyStock', tag: 'low-stock' };
+  const shown = newlyLow.slice(0, 5).map(l =>
+    `${label(l)}: فاضل ${l.available}${l.pending ? ` — وفيه أوردر مستني ${l.pending}` : ''}`);
+  if (newlyLow.length > 5) shown.push(`+ ${newlyLow.length - 5} ألوان تانية — افتح المخزون`);
+  return { title: `⚠️ ${newlyLow.length === 1 ? 'موديل قرب يخلص' : `${newlyLow.length} ألوان قربت تخلص`}`, body: shown.join('\n'), url: '/#ready-stock', tag: 'low-stock' };
 }

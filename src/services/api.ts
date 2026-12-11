@@ -1168,3 +1168,17 @@ export const notificationsApi = {
   unsubscribe: (endpoint: string) => post<{ ok: boolean }>('/notifications/unsubscribe', { endpoint }),
   test: () => post<{ sent: number }>('/notifications/test', {}),
 };
+
+// ===== PRODUCTION PLAN (خطة الإنتاج): what to cut next =====
+export interface PlanLine {
+  key: string; code: string; name: string; color: string; sold: number; returned: number; net: number; daily: number;
+  available: number; pending: number; cover_days: number | null; to_cut: number; status: 'cut' | 'ok' | 'idle'; unit_cost: number;
+}
+export interface ProductionPlan {
+  window_days: number; cover_days: number; from: string; to: string;
+  models: { code: string; name: string; to_cut: number; lines: PlanLine[] }[];
+  idle: PlanLine[]; total_to_cut: number;
+}
+export const productionPlanApi = {
+  get: (window: number, cover: number) => get<ProductionPlan>(`/production-plan?window=${window}&cover=${cover}`),
+};

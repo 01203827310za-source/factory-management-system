@@ -160,6 +160,8 @@ const apiModuleBySegment: Record<string, string> = {
   accessories: 'accessories',
   cutting: 'cutting',
   'model-prod': 'model_prod',
+  // خطة الإنتاج is read-only advice built from production, stock and orders.
+  'production-plan': 'model_prod',
   debts: 'debts',
   'client-accounts': 'client_accounts',
   returns: 'returns',
