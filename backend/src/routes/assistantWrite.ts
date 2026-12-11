@@ -58,6 +58,7 @@ const OPS: Record<string, OpDef> = {
   'print_order.create':     { method: 'POST', path: '/api/print-orders', needsId: false, table: null },
   'charity.payment':        { method: 'POST', path: '/api/charity/payments', needsId: false, table: null },
   'cash.count':             { method: 'POST', path: '/api/cash-report/counts', needsId: false, table: null },
+  'customer.contact':       { method: 'POST', path: '/api/customers/contacts', needsId: false, table: null },
   'cash.adjustment':        { method: 'POST', path: '/api/cash-report/adjustments', needsId: false, table: null },
   ...crud('employee', '/api/payroll/employees', 'employee'),
   ...crud('attendance', '/api/payroll/attendance', 'attendance'),

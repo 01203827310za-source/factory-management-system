@@ -1142,3 +1142,21 @@ export interface MonthlyModelSales {
   rows: { model_code: string; model_name: string; qty: number; order_count: number; all_time_qty: number; colors: { color: string; qty: number }[] }[];
   total_qty: number; order_count: number; estimated_orders: number; available_months: string[];
 }
+
+// ===== CUSTOMERS (العملاء): shops built from the orders + follow-ups =====
+export interface CustomerContactState { status: string; note: string; at: string; by: string; }
+export interface CustomerRow {
+  phone: string; name: string; orders: number; total: number; first_order: string; last_order: string;
+  days_since: number; segment: 'active' | 'followup' | 'dormant'; vip: boolean; models: string;
+  returned_pieces: number; at_courier: number; last_order_number: string;
+  reorder: CustomerContactState | null; due_today: boolean;
+}
+export interface FeedbackRow {
+  sale_id: number; order_number: string; phone: string; name: string; invoice_value: number;
+  shipping_number: string; collected_date: string; models: string; feedback: CustomerContactState | null;
+}
+export const customersApi = {
+  list: () => get<{ today: string; customers: CustomerRow[]; feedback: FeedbackRow[] }>('/customers'),
+  addContact: (input: { phone: string; kind: 'reorder' | 'feedback'; sale_id?: number; status: string; note?: string }) =>
+    post<{ id: number }>('/customers/contacts', input),
+};

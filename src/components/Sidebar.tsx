@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, ClipboardList, DollarSign, Package, Scissors,
   Shirt, CreditCard, BadgeDollarSign, Boxes, X, Search, Landmark, BarChart2,
-  Wallet, ClipboardCheck, Sparkles, Lock, Scale, User,
+  Wallet, ClipboardCheck, Sparkles, Lock, Scale, User, Users,
 } from 'lucide-react';
 import type { Page } from '../types';
 import { useAuth } from '../contexts/AuthContext';
@@ -26,6 +26,7 @@ const menuItems: { page: SidebarPage; label: string; icon: React.ReactNode }[] =
   { page: 'cutting', label: 'رقم القص', icon: <Scissors size={20} /> },
   { page: 'modelProd', label: 'رقم الموديل', icon: <Shirt size={20} /> },
   { page: 'sales', label: 'بيان المبيعات', icon: <ClipboardList size={20} /> },
+  { page: 'customers', label: 'العملاء', icon: <Users size={20} /> },
   { page: 'expenses', label: 'المصاريف والإيرادات', icon: <DollarSign size={20} /> },
   { page: 'debts', label: 'الديون', icon: <CreditCard size={20} /> },
   { page: 'clientAccts', label: 'حساب عميل', icon: <BadgeDollarSign size={20} /> },
@@ -46,6 +47,7 @@ const pagePermissions: Partial<Record<SidebarPage, string>> = {
   cutting: 'cutting.view',
   modelProd: 'model_prod.view',
   sales: 'sales.view',
+  customers: 'sales.view',
   expenses: 'expenses.view',
   debts: 'debts.view',
   clientAccts: 'client_accounts.view',

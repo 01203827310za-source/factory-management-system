@@ -4,6 +4,7 @@ import Sidebar from './components/Sidebar';
 import { ToastProvider } from './components/Toast';
 import Dashboard from './pages/Dashboard';
 import Sales from './pages/Sales';
+import Customers from './pages/Customers';
 import Expenses from './pages/Expenses';
 import ReadyStock from './pages/ReadyStock';
 import FabricWarehouse from './pages/FabricWarehouse';
@@ -34,6 +35,7 @@ function getPageFromHash(): ExtendedPage {
   const hash = window.location.hash.replace(/^#\/?/, '').trim().toLowerCase();
   switch (hash) {
     case 'sales': return 'sales';
+    case 'customers': return 'customers';
     case 'expenses': return 'expenses';
     case 'ready-stock': return 'readyStock';
     case 'fabric': return 'fabric';
@@ -78,6 +80,7 @@ const FIRST_ALLOWED_PAGE_ORDER: ExtendedPage[] = [
   'cutting',
   'modelProd',
   'sales',
+  'customers',
   'expenses',
   'debts',
   'clientAccts',
@@ -99,6 +102,7 @@ function pagePermission(page: ExtendedPage) {
   const permissions: Partial<Record<ExtendedPage, string>> = {
     dashboard: 'dashboard.view',
     sales: 'sales.view',
+    customers: 'sales.view',
     expenses: 'expenses.view',
     readyStock: 'ready_stock.view',
     fabric: 'fabric.view',
@@ -129,6 +133,7 @@ function PageRenderer({ page }: { page: ExtendedPage }) {
   switch (page) {
     case 'dashboard': return <Dashboard />;
     case 'sales': return <Sales />;
+    case 'customers': return <Customers />;
     case 'expenses': return <Expenses />;
     case 'readyStock': return <ReadyStock />;
     case 'fabric': return <FabricWarehouse />;

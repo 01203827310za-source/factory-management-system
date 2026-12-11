@@ -20,6 +20,7 @@ import snapshotsRouter from './routes/snapshots';
 import seasonsRouter from './routes/seasons';
 import readExportRouter from './routes/readExport';
 import assistantWriteRouter from './routes/assistantWrite';
+import customersRouter from './routes/customers';
 import { authenticate, requireRoutePermission } from './middleware/auth';
 import { syncDefaultRbac } from './services/rbacService';
 import {
@@ -64,6 +65,7 @@ app.use('/api/auth', authRouter);
 app.use('/api/seasons', seasonsRouter);
 app.use('/api/users', usersRouter);
 app.use('/api/sales', salesRouter);
+app.use('/api/customers', customersRouter);
 app.use('/api/expenses', expensesRouter);
 app.use('/api/ready-stock', readyStockRouter);
 app.use('/api/ready-stock', readyStockAdjustRouter);

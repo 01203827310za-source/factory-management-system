@@ -147,6 +147,8 @@ const apiModuleBySegment: Record<string, string> = {
   dashboard: 'dashboard',
   seasons: 'seasons',
   sales: 'sales',
+  // Customers are built from the orders: reading = sales.view, recording a follow-up = sales.create.
+  customers: 'sales',
   expenses: 'expenses',
   // Charity payments ARE expenses (they create expenses_revenues rows), so they reuse its permissions.
   charity: 'expenses',

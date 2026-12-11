@@ -839,3 +839,20 @@ model StockAdjustment {
   @@index([season_id, stock_id])
   @@map("stock_adjustments")
 }
+
+// Follow-ups with shops (العملاء): re-order calls and post-delivery feedback.
+// Not season-bound: a shop stays the same customer across seasons. The latest row per phone/kind (or per order for feedback) is the current state.
+model CustomerContact {
+  id         Int      @id @default(autoincrement())
+  phone      String   // normalized 01XXXXXXXXX
+  kind       String   // reorder | feedback
+  sale_id    Int?     // the order asked about (feedback)
+  status     String
+  note       String   @default("")
+  created_by String   @default("")
+  created_at DateTime @default(now())
+
+  @@index([phone, kind])
+  @@index([sale_id])
+  @@map("customer_contacts")
+}
