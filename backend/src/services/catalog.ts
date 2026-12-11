@@ -22,7 +22,7 @@ export const DEFAULT_SETTINGS: CatalogSettings = {
   printable: ['1001', '1002', '1003', '1006'],   // pieces a catalog photo can be: plain ones printed on order, and the ready Burberry
   ready: [],                                // no "ready to ship" section — the catalog is the photos only
   plain: ['1001', '1002', '1003', '1005', '1004'],
-  plain_prices: { '1005': 370, '1004': 750 },
+  plain_prices: { '1001': 385, '1002': 340, '1003': 450, '1005': 370, '1004': 750 },
   hide_after_days: 14,
 };
 export function mergeSettings(raw: unknown): CatalogSettings {

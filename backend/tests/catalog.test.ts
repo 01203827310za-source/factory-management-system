@@ -59,7 +59,7 @@ test('catalog: the ready Burberry is a catalog piece at 385; the piece list is f
   assert.equal(s.prices['1006'], 385);
 });
 
-test('catalog: a photo whose colour comes back is relisted; plain prices default for pants and trench only', () => {
+test('catalog: a photo whose colour comes back is relisted; plain prices per piece', () => {
   const models = catalogModels(['1001'], [{ code: '1001', name: 'هودي', color: 'اسود', available: 5 }, { code: '1001', name: 'هودي', color: 'لبني', available: 0 }], mergeSettings({}).prices);
   const flips = stockFlips([
     { id: 1, model_code: '1001', color: 'اسود', out_of_stock: true },   // back in stock → relist
@@ -71,4 +71,5 @@ test('catalog: a photo whose colour comes back is relisted; plain prices default
   assert.equal(v[0].shown, true);
   const s = mergeSettings({ plain_prices: { '1001': 400 } });
   assert.equal(s.plain_prices['1001'], 400); assert.equal(s.plain_prices['1005'], 370);
+  assert.deepEqual(mergeSettings({}).plain_prices, { '1001': 385, '1002': 340, '1003': 450, '1005': 370, '1004': 750 });
 });
