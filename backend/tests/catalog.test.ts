@@ -1,5 +1,5 @@
 import { test, assert } from './harness';
-import { parseDesignCodes, nextDesignCode, designStats, designViews, catalogModels, mergeSettings } from '../src/services/catalog';
+import { parseDesignCodes, nextDesignCode, designStats, designViews, catalogModels, mergeSettings, designOffer } from '../src/services/catalog';
 import { permissionForRequest } from '../src/services/rbacService';
 
 test('catalog: design codes from free text', () => {
@@ -39,4 +39,16 @@ test('catalog: staff permissions; the public catalog is outside them', () => {
   assert.equal(permissionForRequest('GET', '/designs'), 'sales.view');
   assert.equal(permissionForRequest('POST', '/designs'), 'sales.create');
   assert.equal(permissionForRequest('PUT', '/designs/settings'), 'sales.edit');
+});
+
+test('catalog: a photo sells in its own colour only, while that colour is in stock', () => {
+  const models = catalogModels(['1001'],
+    [{ code: '1001', name: 'هودي', color: 'شانيه', available: 30 }, { code: '1001', name: 'هودي', color: 'لبني', available: 0 }, { code: '1001', name: 'هودي', color: 'بيرجاندي', available: 3 }],
+    mergeSettings({}).prices);
+  assert.deepEqual(designOffer({ model_code: '1001', color: 'شانية' }, models), { color: 'شانيه', low: false });
+  assert.deepEqual(designOffer({ model_code: '1001', color: 'بيرجاندى' }, models), { color: 'بيرجاندي', low: true });
+  assert.equal(designOffer({ model_code: '1001', color: 'لبني' }, models), null);
+  assert.equal(designOffer({ model_code: '1001', color: '' }, models), null);
+  assert.equal(designOffer({ model_code: '1002', color: 'شانيه' }, models), null);
+  assert.equal(mergeSettings({}).whatsapp, '01055521381');
 });

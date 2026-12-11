@@ -5,8 +5,8 @@
 //     GET /api/public/catalog/designs/:code.jpg    a design's image
 //   STAFF (sales.view / .create / .edit):
 //     GET  /api/designs              every design with its orders, settings
-//     POST /api/designs              { image: base64 JPEG, title? } → new code T-…
-//     PUT  /api/designs/:id          { title?, active? }
+//     POST /api/designs              { image: base64 JPEG, model_code, color, title? } → new code T-…
+//     PUT  /api/designs/:id          { title?, active?, model_code?, color? }
 //     PUT  /api/designs/settings     { whatsapp?, prices? }
 // The public answer holds no money figures but prices, and no stock counts — only which colours exist.
 // ============================================
@@ -18,7 +18,7 @@ import { logAudit } from '../services/auditHelper';
 import { cairoToday } from '../services/charity';
 import { computeStockPositions } from '../services/readyStockPositions';
 import { normalizePhone } from '../services/customers';
-import { catalogModels, designStats, designViews, mergeSettings, nextDesignCode, type CatalogSettings } from '../services/catalog';
+import { catalogModels, designOffer, designStats, designViews, mergeSettings, nextDesignCode, type CatalogSettings } from '../services/catalog';
 
 const SETTINGS_KEY = 'catalog_settings';
 
@@ -52,7 +52,7 @@ async function stockColors(seasonId: number) {
 }
 
 async function views(sales: { designs: string; order_status: string; created_at: Date }[], settings: CatalogSettings) {
-  const designs = await prisma.design.findMany({ select: { id: true, code: true, title: true, model_code: true, active: true, created_at: true } });
+  const designs = await prisma.design.findMany({ select: { id: true, code: true, title: true, model_code: true, color: true, active: true, created_at: true } });
   return designViews(designs, designStats(sales, cairoToday(), settings.hide_after_days), cairoToday(), settings.hide_after_days);
 }
 
@@ -66,12 +66,13 @@ publicCatalogRouter.get('/', async (_req, res) => {
     if (!seasonId) return res.json({ designs: [], printable: [], ready: [], whatsapp: settings.whatsapp });
     const { stock, sales } = await stockColors(seasonId);
     const printable = catalogModels(settings.printable, stock, settings.prices);
-    // A photo shows one piece (hoodie, round…): it is offered on that piece, and only while that piece has colours in stock.
-    const shown = (await views(sales, settings)).filter(v => v.shown && printable.some(m => m.code === v.model_code));
+    // A photo shows one piece in one colour: it is sold as it is, and only while that piece has that colour in stock.
+    const shown = (await views(sales, settings)).filter(v => v.shown)
+      .map(v => ({ v, offer: designOffer(v, printable) })).filter(x => x.offer);
     res.setHeader('Cache-Control', 'public, max-age=60');
     res.json({
       whatsapp: settings.whatsapp,
-      designs: shown.map(d => ({ code: d.code, title: d.title, model_code: d.model_code, popular: d.popular, is_new: d.age_days < 3, image: `/api/public/catalog/designs/${encodeURIComponent(d.code)}.jpg` })),
+      designs: shown.map(({ v: d, offer }) => ({ code: d.code, title: d.title, model_code: d.model_code, color: offer!.color, low: offer!.low, popular: d.popular, is_new: d.age_days < 3, image: `/api/public/catalog/designs/${encodeURIComponent(d.code)}.jpg` })),
       printable,
       ready: catalogModels(settings.ready, stock, settings.prices),
     });
@@ -99,8 +100,15 @@ designsRouter.get('/', async (_req, res) => {
   try {
     const settings = await loadSettings();
     const seasonId = await activeSeasonId();
-    const sales = seasonId ? await prisma.sale.findMany({ where: { season_id: seasonId }, select: { designs: true, order_status: true, created_at: true } }) : [];
-    res.json({ settings, designs: await views(sales, settings) });
+    const { stock, sales } = seasonId ? await stockColors(seasonId) : { stock: [], sales: [] };
+    // every colour the piece has a stock card for (to pick the photo's colour), and what is in stock now
+    const pieces = settings.printable.map(code => {
+      const rows = stock.filter(s => s.code === code);
+      return { code, name: rows[0]?.name ?? code, colors: rows.map(r => ({ color: r.color, available: r.available })) };
+    });
+    const inStock = catalogModels(settings.printable, stock, settings.prices);
+    const designs = (await views(sales, settings)).map(d => ({ ...d, in_stock: !!designOffer(d, inStock) }));
+    res.json({ settings, pieces, designs });
   } catch (err) {
     console.error('designs list failed', err);
     res.status(500).json({ message: 'خطأ في تحميل التصميمات' });
@@ -119,12 +127,14 @@ designsRouter.post('/', async (req: Request, res: Response) => {
   const model_code = String(req.body?.model_code ?? '').trim();
   const settings = await loadSettings();
   if (!settings.printable.includes(model_code)) return res.status(400).json({ message: 'اختار القطعة اللي في الصورة (هودي / راوند / جاكيت)' });
+  const color = String(req.body?.color ?? '').trim().slice(0, 40);
+  if (!color) return res.status(400).json({ message: 'اختار لون القطعة اللي في الصورة' });
   try {
     const codes = (await prisma.design.findMany({ select: { code: true } })).map(d => d.code);
     const code = nextDesignCode(codes);
     const d = await prisma.design.create({
-      data: { code, title: String(req.body?.title ?? '').slice(0, 120), model_code, image: buf, mime: isPng ? 'image/png' : isWebp ? 'image/webp' : 'image/jpeg', created_by: req.user?.username ?? '' },
-      select: { id: true, code: true, title: true, model_code: true },
+      data: { code, title: String(req.body?.title ?? '').slice(0, 120), model_code, color, image: buf, mime: isPng ? 'image/png' : isWebp ? 'image/webp' : 'image/jpeg', created_by: req.user?.username ?? '' },
+      select: { id: true, code: true, title: true, model_code: true, color: true },
     });
     logAudit({ user: req.user, module: 'Catalog', action: 'CREATE', record_id: d.id, after_data: d, description: `تصميم جديد ${d.code}` });
     res.status(201).json(d);
@@ -156,7 +166,8 @@ designsRouter.put('/settings', async (req: Request, res: Response) => {
 
 designsRouter.put('/:id', async (req: Request, res: Response) => {
   const id = Number(req.params.id);
-  const data: { title?: string; active?: boolean; model_code?: string } = {};
+  const data: { title?: string; active?: boolean; model_code?: string; color?: string } = {};
+  if (typeof req.body?.color === 'string' && req.body.color.trim()) data.color = req.body.color.trim().slice(0, 40);
   if (typeof req.body?.title === 'string') data.title = req.body.title.slice(0, 120);
   if (typeof req.body?.model_code === 'string') {
     if (!(await loadSettings()).printable.includes(req.body.model_code)) return res.status(400).json({ message: 'قطعة غير صحيحة' });
@@ -164,7 +175,7 @@ designsRouter.put('/:id', async (req: Request, res: Response) => {
   }
   if (typeof req.body?.active === 'boolean') data.active = req.body.active;
   try {
-    const d = await prisma.design.update({ where: { id }, data, select: { id: true, code: true, title: true, model_code: true, active: true } });
+    const d = await prisma.design.update({ where: { id }, data, select: { id: true, code: true, title: true, model_code: true, color: true, active: true } });
     logAudit({ user: req.user, module: 'Catalog', action: 'UPDATE', record_id: id, after_data: d, description: `تصميم ${d.code}${data.active === false ? ' اتشال من الكتالوج' : data.active ? ' رجع للكتالوج' : ''}` });
     res.json(d);
   } catch {

@@ -1,3 +1,4 @@
+import { colorKey } from './modelCosts';
 // ============================================
 // الكتالوج (pure; routes load rows).
 //   • a design (T-101…) is printed on the plain stock pieces when ordered
@@ -14,7 +15,7 @@ export interface CatalogSettings {
   hide_after_days: number;
 }
 export const DEFAULT_SETTINGS: CatalogSettings = {
-  whatsapp: '',
+  whatsapp: '01055521381',
   prices: { '1001': 490, '1002': 410, '1003': 520, '1006': 385, '1007': 385, '1008': 385, '1005': 370, '1004': 750 },
   printable: ['1001', '1002', '1003'],
   ready: ['1006', '1008', '1007', '1005', '1004'],
@@ -65,7 +66,7 @@ export function designStats(sales: SaleRow[], today: string, days: number): Map<
   return out;
 }
 
-export interface DesignRow { id: number; code: string; title: string; model_code: string; active: boolean; created_at: Date | string; }
+export interface DesignRow { id: number; code: string; title: string; model_code: string; color?: string; active: boolean; created_at: Date | string; }
 export interface DesignView extends DesignRow, DesignStat { age_days: number; shown: boolean; hidden_reason: '' | 'manual' | 'no_orders'; popular: boolean; }
 export function designViews(designs: DesignRow[], stats: Map<string, DesignStat>, today: string, hideAfter: number): DesignView[] {
   const views = designs.map(d => {
@@ -89,4 +90,11 @@ export function catalogModels(codes: string[], stock: StockColor[], prices: Reco
       .map(r => ({ color: r.color, low: r.available < 4 }));
     return { code, name: rows[0]?.name ?? code, price: Number(prices[code]) || 0, colors };
   }).filter(m => m.price > 0 && m.colors.length > 0);
+}
+
+/** A photo is sold in its own colour only: the colour as the stock spells it, while that piece has it; else null. */
+export function designOffer(d: { model_code: string; color?: string }, models: CatalogModel[]): { color: string; low: boolean } | null {
+  const m = models.find(x => x.code === d.model_code);
+  if (!m || !d.color) return null;
+  return m.colors.find(c => colorKey(c.color) === colorKey(d.color!)) ?? null;
 }

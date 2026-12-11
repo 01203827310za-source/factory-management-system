@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Copy, Eye, EyeOff, RefreshCw, Upload, Flame } from 'lucide-react';
-import { designsApi, type DesignView, type CatalogSettings } from '../services/api';
+import { designsApi, type DesignView, type CatalogSettings, type CatalogPiece } from '../services/api';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -35,6 +35,8 @@ export default function CatalogAdmin() {
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(0);
   const [piece, setPiece] = useState('1001');
+  const [color, setColor] = useState('');
+  const [pieces, setPieces] = useState<CatalogPiece[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
   const link = `${window.location.origin}/#catalog`;
 
@@ -42,7 +44,7 @@ export default function CatalogAdmin() {
     setLoading(true);
     try {
       const r = await designsApi.list();
-      setDesigns(r.designs); setSettings(r.settings); setWhatsapp(r.settings.whatsapp);
+      setDesigns(r.designs); setPieces(r.pieces ?? []); setSettings(r.settings); setWhatsapp(r.settings.whatsapp);
       setPrices(Object.fromEntries(Object.entries(r.settings.prices).map(([k, v]) => [k, String(v)])));
     } catch (e: unknown) { toast('error', e instanceof Error ? e.message : 'خطأ في التحميل'); }
     finally { setLoading(false); }
@@ -50,11 +52,11 @@ export default function CatalogAdmin() {
   useEffect(() => { load(); }, []);
 
   const upload = async (files: FileList | null) => {
-    if (!files?.length) return;
+    if (!files?.length || !color) return;
     let done = 0;
     setUploading(files.length);
     for (const f of Array.from(files)) {
-      try { const img = await compress(f); const d = await designsApi.upload(img, piece); done++; toast('success', `اتضاف ${d.code}`); }
+      try { const img = await compress(f); const d = await designsApi.upload(img, piece, color); done++; toast('success', `اتضاف ${d.code}`); }
       catch (e: unknown) { toast('error', `${f.name}: ${e instanceof Error ? e.message : 'خطأ'}`); }
       setUploading(n => n - 1);
     }
@@ -74,7 +76,7 @@ export default function CatalogAdmin() {
     catch (e: unknown) { toast('error', e instanceof Error ? e.message : 'خطأ'); }
   };
 
-  const shown = designs.filter(d => d.shown).length;
+  const shown = designs.filter(d => d.shown && d.in_stock).length;
 
   return (
     <div className="space-y-5">
@@ -102,16 +104,24 @@ export default function CatalogAdmin() {
       {can('sales.create') && (
         <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-2">
           <p className="font-bold text-gray-800 text-sm">ارفع تصميمات جديدة</p>
-          <p className="text-xs text-gray-500">صورة القطعة عليها الطباعة. اختار القطعة الأول، وبعدين الصور (ممكن كذا صورة مرة واحدة) — كل صورة بتاخد رقم لوحدها (T-101، T-102…). اكتب الرقم ده في الأوردر لما حد يطلبه.</p>
+          <p className="text-xs text-gray-500">صورة القطعة عليها الطباعة. اختار القطعة ولونها، وبعدين الصور (ممكن كذا صورة بنفس اللون مرة واحدة) — كل صورة بتاخد رقم لوحدها (T-101، T-102…) وبتتباع بلونها بس. اكتب الرقم ده في الأوردر لما حد يطلبه.</p>
           <div className="flex gap-2">
             {PIECES.map(p => (
-              <button key={p.code} type="button" onClick={() => setPiece(p.code)}
+              <button key={p.code} type="button" onClick={() => { setPiece(p.code); setColor(''); }}
                 className={`px-4 py-1.5 rounded-lg border text-sm ${piece === p.code ? 'bg-[#1e3a5f] text-white border-[#1e3a5f]' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}>{p.name}</button>
             ))}
           </div>
+          <div className="flex flex-wrap gap-2">
+            {(pieces.find(p => p.code === piece)?.colors ?? []).map(c => (
+              <button key={c.color} type="button" onClick={() => setColor(c.color)}
+                className={`px-3 py-1 rounded-full border text-xs ${color === c.color ? 'bg-[#1e3a5f] text-white border-[#1e3a5f]' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}>
+                {c.color} <span className="opacity-70">({fmt(c.available)})</span>
+              </button>
+            ))}
+          </div>
           <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={e => upload(e.target.files)} />
-          <button onClick={() => fileRef.current?.click()} disabled={uploading > 0} className="inline-flex items-center gap-1.5 px-4 py-2 text-sm bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 disabled:opacity-50">
-            <Upload size={15} /> {uploading > 0 ? `بيترفع... (${fmt(uploading)})` : `اختار صور ${PIECES.find(p => p.code === piece)?.name}`}
+          <button onClick={() => fileRef.current?.click()} disabled={uploading > 0 || !color} className="inline-flex items-center gap-1.5 px-4 py-2 text-sm bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 disabled:opacity-50">
+            <Upload size={15} /> {uploading > 0 ? `بيترفع... (${fmt(uploading)})` : color ? `اختار صور ${PIECES.find(p => p.code === piece)?.name} ${color}` : 'اختار اللون الأول'}
           </button>
         </div>
       )}
@@ -127,7 +137,7 @@ export default function CatalogAdmin() {
               </div>
               <div className="p-2 space-y-1">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-sm text-gray-800">{d.code} <span className="text-[11px] font-normal text-gray-500">{PIECES.find(p => p.code === d.model_code)?.name ?? '—'}</span></span>
+                  <span className="font-bold text-sm text-gray-800">{d.code} <span className="text-[11px] font-normal text-gray-500">{PIECES.find(p => p.code === d.model_code)?.name ?? '—'} {d.color}</span></span>
                   {can('sales.edit') && (
                     <button onClick={() => toggle(d)} title={d.active ? 'شيله من الكتالوج' : 'رجّعه'} className="p-1 text-gray-500 hover:bg-gray-100 rounded">
                       {d.active ? <Eye size={15} /> : <EyeOff size={15} />}
@@ -136,6 +146,7 @@ export default function CatalogAdmin() {
                 </div>
                 <p className="text-[11px] text-gray-500">{fmt(d.orders_recent)} أوردر في آخر {fmt(settings?.hide_after_days ?? 14)} يوم • {fmt(d.orders_total)} كلهم</p>
                 {!d.shown && <p className="text-[11px] text-red-600">{d.hidden_reason === 'manual' ? 'مشلته بإيدك' : 'مستخبي — ما اتطلبش'}</p>}
+                {d.shown && !d.in_stock && <p className="text-[11px] text-amber-600">مستخبي — اللون خلص من المخزن</p>}
               </div>
             </div>
           ))}

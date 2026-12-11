@@ -10,7 +10,7 @@ const SERIES = 4;
 const fmt = (n: number) => n.toLocaleString('ar-EG');
 
 interface CModel { code: string; name: string; price: number; colors: { color: string; low: boolean }[]; }
-interface CDesign { code: string; title: string; model_code: string; popular: boolean; is_new: boolean; image: string; }
+interface CDesign { code: string; title: string; model_code: string; color: string; low: boolean; popular: boolean; is_new: boolean; image: string; }
 interface Catalog { whatsapp: string; designs: CDesign[]; printable: CModel[]; ready: CModel[]; }
 interface Line { key: string; design: string | null; model: CModel; color: string; series: number; }
 
@@ -26,14 +26,14 @@ function Stepper({ value, onChange }: { value: number; onChange: (v: number) => 
 
 function Picker({ models, design, onAdd, onClose }: { models: CModel[]; design: CDesign | null; onAdd: (l: Omit<Line, 'key'>) => void; onClose: () => void }) {
   const [model, setModel] = useState<CModel | null>(models.length === 1 ? models[0] : null);
-  const [color, setColor] = useState('');
+  const [color, setColor] = useState(design?.color ?? '');
   const [series, setSeries] = useState(1);
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" dir="rtl">
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
       <div className="relative bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-4 space-y-4 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between">
-          <h3 className="font-bold text-gray-800">{models[0]?.name}{design ? ` — ${design.code}` : ''}</h3>
+          <h3 className="font-bold text-gray-800">{models[0]?.name}{design ? ` ${design.color} — ${design.code}` : ''}</h3>
           <button onClick={onClose} aria-label="إغلاق" className="p-1.5 hover:bg-gray-100 rounded-full"><X size={18} /></button>
         </div>
         {design && <img src={`${ORIGIN}${design.image}`} alt={design.code} className="w-full max-h-72 object-contain rounded-xl bg-gray-50" />}
@@ -51,7 +51,8 @@ function Picker({ models, design, onAdd, onClose }: { models: CModel[]; design: 
             </div>
           </div>
         )}
-        {model && (
+        {design && design.low && <p className="text-xs text-amber-600">آخر قطع في اللون ده</p>}
+        {model && !design && (
           <div>
             <p className="text-sm text-gray-600 mb-1.5">اللون</p>
             <div className="flex flex-wrap gap-2">
@@ -151,7 +152,7 @@ export default function PublicCatalog() {
                   </div>
                   <div className="px-3 py-2">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-gray-800 text-sm">{model.name}</span>
+                      <span className="font-bold text-gray-800 text-sm">{model.name} {d.color}</span>
                       <span className="text-sm font-bold text-[#1e3a5f]">{fmt(model.price)} ج</span>
                     </div>
                     <span className="text-[11px] text-gray-400">{d.code}</span>
