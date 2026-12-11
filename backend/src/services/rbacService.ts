@@ -162,6 +162,10 @@ const apiModuleBySegment: Record<string, string> = {
   'model-prod': 'model_prod',
   // خطة الإنتاج is read-only advice built from production, stock and orders.
   'production-plan': 'model_prod',
+  // تكلفة الموديلات: reading = model_prod.view, saving = model_prod.edit (PUT).
+  'model-costs': 'model_prod',
+  // Late waybills are a read-only view of the orders.
+  'late-waybills': 'sales',
   debts: 'debts',
   'client-accounts': 'client_accounts',
   returns: 'returns',

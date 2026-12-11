@@ -1174,11 +1174,32 @@ export interface PlanLine {
   key: string; code: string; name: string; color: string; sold: number; returned: number; net: number; daily: number;
   available: number; pending: number; cover_days: number | null; to_cut: number; status: 'cut' | 'ok' | 'idle'; unit_cost: number;
 }
+export interface FabricNeed { color: string; needed_kg: number; available_kg: number; short_kg: number; }
 export interface ProductionPlan {
   window_days: number; cover_days: number; from: string; to: string;
-  models: { code: string; name: string; to_cut: number; lines: PlanLine[] }[];
-  idle: PlanLine[]; total_to_cut: number;
+  models: { code: string; name: string; to_cut: number; kg_per_piece: number; fabric_kg: number; lines: (PlanLine & { fabric_kg: number })[] }[];
+  idle: PlanLine[]; total_to_cut: number; fabric: FabricNeed[]; models_without_kg: string[];
 }
 export const productionPlanApi = {
   get: (window: number, cover: number) => get<ProductionPlan>(`/production-plan?window=${window}&cover=${cover}`),
+};
+
+// ===== MODEL COSTS (تكلفة الموديلات) =====
+export interface CostParts { kg_per_piece: number; fabric_price_per_kg: number; labor: number; printing: number; accessories: number; other: number; }
+export interface ModelCostRow {
+  code: string; name: string;
+  saved: (CostParts & { note: string; updated_by: string; updated_at: string }) | null;
+  suggested: CostParts & { kg_basis: { kg: number; pieces: number } };
+  fabric_cost: number; total: number; card_cost: number | null; card_costs: number[];
+}
+export const modelCostsApi = {
+  list: () => get<ModelCostRow[]>('/model-costs'),
+  save: (code: string, parts: CostParts & { note?: string; apply_to_stock: boolean }) =>
+    put<{ total: number; applied_to_stock: boolean }>(`/model-costs/${encodeURIComponent(code)}`, parts),
+};
+
+// ===== LATE WAYBILLS =====
+export interface LateWaybill { sale_id: number; order_number: string; client: string; phone: string; shipping_number: string; shipped_on: string; days: number; due: number; }
+export const lateWaybillsApi = {
+  list: () => get<{ after_days: number; items: LateWaybill[] }>('/late-waybills'),
 };

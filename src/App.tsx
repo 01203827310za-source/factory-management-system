@@ -6,6 +6,7 @@ import Dashboard from './pages/Dashboard';
 import Sales from './pages/Sales';
 import Customers from './pages/Customers';
 import ProductionPlan from './pages/ProductionPlan';
+import ModelCosts from './pages/ModelCosts';
 import Expenses from './pages/Expenses';
 import ReadyStock from './pages/ReadyStock';
 import FabricWarehouse from './pages/FabricWarehouse';
@@ -44,6 +45,7 @@ function getPageFromHash(): ExtendedPage {
     case 'cutting': return 'cutting';
     case 'model-prod': return 'modelProd';
     case 'production-plan': return 'productionPlan';
+    case 'model-costs': return 'modelCosts';
     case 'client-accounts': return 'clientAccts';
     case 'debts': return 'debts';
     case 'financial-center': return 'financialCenter';
@@ -65,6 +67,7 @@ function toHash(page: ExtendedPage) {
     case 'readyStock': return '#ready-stock';
     case 'modelProd': return '#model-prod';
     case 'productionPlan': return '#production-plan';
+    case 'modelCosts': return '#model-costs';
     case 'clientAccts': return '#client-accounts';
     case 'financialCenter': return '#financial-center';
     case 'fixedAssets': return '#fixed-assets';
@@ -83,6 +86,7 @@ const FIRST_ALLOWED_PAGE_ORDER: ExtendedPage[] = [
   'cutting',
   'modelProd',
   'productionPlan',
+  'modelCosts',
   'sales',
   'customers',
   'expenses',
@@ -114,6 +118,7 @@ function pagePermission(page: ExtendedPage) {
     cutting: 'cutting.view',
     modelProd: 'model_prod.view',
     productionPlan: 'model_prod.view',
+    modelCosts: 'model_prod.view',
     clientAccts: 'client_accounts.view',
     debts: 'debts.view',
     financialCenter: 'financial_center.view',
@@ -146,6 +151,7 @@ function PageRenderer({ page }: { page: ExtendedPage }) {
     case 'cutting': return <Cutting />;
     case 'modelProd': return <ModelProduction />;
     case 'productionPlan': return <ProductionPlan />;
+    case 'modelCosts': return <ModelCosts />;
     case 'clientAccts': return <ClientAccounts />;
     case 'debts': return <Debts />;
     case 'financialCenter': return <FinancialCenter />;

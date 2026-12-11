@@ -11,6 +11,7 @@ import { computeStockPositions } from './readyStockPositions';
 import { lowStock, lowStockAlert, preparingMessage, preparingOrders, stockAdviceMessage, stockLines } from './stockAlerts';
 import { sendPush } from './pushService';
 import { buildProductionPlan, planSummary } from './productionPlan';
+import { lateWaybills, lateWaybillsMessage } from './lateWaybills';
 
 export const DAILY_HOUR = Number(process.env.NOTIFY_DAILY_HOUR ?? 10); // 10 AM Cairo
 const TICK_MS = 15 * 60_000;
@@ -22,22 +23,23 @@ export async function snapshot() {
   const season = await prisma.season.findFirst({ where: { is_active: true } });
   if (!season) return null;
   const where = { season_id: season.id };
-  const [sales, readyStock, modelProds, returns_] = await Promise.all([
+  const [sales, readyStock, modelProds, returns_, moves] = await Promise.all([
     prisma.sale.findMany({ where, orderBy: { id: 'asc' } }),
     prisma.readyStock.findMany({ where }),
     prisma.modelProduction.findMany({ where }),
     prisma.returnItem.findMany({ where }),
+    prisma.inventoryMovement.findMany({ where: { ...where, movement_type: 'SHIP' }, select: { sale_id: true, movement_type: true, created_at: true } }),
   ]);
   const ctx = computeStockPositions({ readyStock, modelProds, sales, returns_ });
   const today = cairoToday();
   const plan = buildProductionPlan({ ctx, sales, returns_, today });
-  return { today, lines: stockLines(ctx, sales, today), orders: preparingOrders(ctx, sales, today), plan };
+  return { today, lines: stockLines(ctx, sales, today), orders: preparingOrders(ctx, sales, today), plan, late: lateWaybills(sales, moves, today) };
 }
 
 export async function dailyMessages() {
   const s = await snapshot();
   if (!s) return [];
-  return [preparingMessage(s.orders), stockAdviceMessage(s.lines, planSummary(s.plan))].filter((m): m is NonNullable<typeof m> => !!m);
+  return [preparingMessage(s.orders), stockAdviceMessage(s.lines, planSummary(s.plan)), lateWaybillsMessage(s.late)].filter((m): m is NonNullable<typeof m> => !!m);
 }
 
 async function runDaily(today: string) {

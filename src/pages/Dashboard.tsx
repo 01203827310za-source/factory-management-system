@@ -15,6 +15,7 @@ import ProfitByPeriod from '../components/ProfitByPeriod';
 import DashboardBreakdownModal, { type BreakdownKind } from '../components/DashboardBreakdownModal';
 import CharitySection from '../components/CharitySection';
 import NotificationsCard from '../components/NotificationsCard';
+import LateWaybillsCard from '../components/LateWaybillsCard';
 import { statusLabel } from '../utils/orderStatus';
 import ReceivablesAuditModal from '../components/ReceivablesAuditModal';
 import CashReconciliationModal from '../components/CashReconciliationModal';
@@ -205,6 +206,7 @@ export default function Dashboard() {
       </div>
 
       <NotificationsCard />
+      {can('sales.view') && <LateWaybillsCard />}
 
       {loading && (
         <div className="flex items-center justify-center h-32 text-gray-400">

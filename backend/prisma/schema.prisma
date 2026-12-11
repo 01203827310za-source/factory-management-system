@@ -890,3 +890,23 @@ model NotificationLog {
   @@index([kind, key])
   @@map("notification_log")
 }
+
+// Cost of one piece of a model, by its parts (تكلفة الموديل). Applying it sets cost_per_piece on every
+// ready-stock card of that model in the season, so profit and stock value use the real cost from then on.
+model ModelCost {
+  id                  Int      @id @default(autoincrement())
+  season_id           Int
+  model_code          String
+  kg_per_piece        Float    @default(0)
+  fabric_price_per_kg Float    @default(0)
+  labor               Float    @default(0)   // مصنعية (cutting + sewing) per piece
+  printing            Float    @default(0)   // طباعة / تطريز per piece
+  accessories         Float    @default(0)   // سوست، أكياس، تيكت…
+  other               Float    @default(0)
+  note                String   @default("")
+  updated_by          String   @default("")
+  updated_at          DateTime @updatedAt
+
+  @@unique([season_id, model_code])
+  @@map("model_costs")
+}

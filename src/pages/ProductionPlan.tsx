@@ -81,6 +81,46 @@ export default function ProductionPlan() {
             الحسبة على اللي اتباع، مش اللي هيتباع — لو جاي موسم أو إعلان كبير زوّد عليها.
           </p>
 
+          {plan.fabric.length > 0 && (
+            <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
+              <div className="px-4 py-2.5 bg-gray-50 border-b border-gray-200">
+                <h3 className="font-bold text-gray-800">🧵 القماش اللي التشغيلة دي محتاجاه</h3>
+                <p className="text-[11px] text-gray-500">كيلو القطعة من «تكلفة الموديلات» لو محفوظ، وإلا متوسط القصات اللي فاتت</p>
+              </div>
+              <table className="w-full text-sm table-fixed">
+                <thead>
+                  <tr className="text-[11px] text-gray-500">
+                    <th className="text-right font-normal px-3 py-1.5">اللون</th>
+                    <th className="text-center font-normal py-1.5">محتاج</th>
+                    <th className="text-center font-normal py-1.5">في المخزن</th>
+                    <th className="text-center font-normal py-1.5">اشتري</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {plan.fabric.map(f => (
+                    <tr key={f.color} className="border-t border-gray-100">
+                      <td className="px-3 py-2 font-medium text-gray-800">{f.color}</td>
+                      <td className="text-center py-2">{fmt(f.needed_kg)} ك</td>
+                      <td className="text-center py-2 text-gray-600">{fmt(f.available_kg)} ك</td>
+                      <td className="text-center py-2">{f.short_kg > 0
+                        ? <span className="inline-block px-2 py-0.5 rounded-lg bg-red-50 text-red-700 font-bold">{fmt(f.short_kg)} ك</span>
+                        : <span className="text-emerald-600 text-xs">كفاية ✓</span>}</td>
+                    </tr>
+                  ))}
+                  <tr className="border-t border-gray-200 bg-gray-50 font-bold">
+                    <td className="px-3 py-2">الإجمالي</td>
+                    <td className="text-center py-2">{fmt(Math.round(plan.fabric.reduce((n, f) => n + f.needed_kg, 0)))} ك</td>
+                    <td className="text-center py-2">{fmt(Math.round(plan.fabric.reduce((n, f) => n + f.available_kg, 0)))} ك</td>
+                    <td className="text-center py-2 text-red-700">{fmt(Math.round(plan.fabric.reduce((n, f) => n + f.short_kg, 0)))} ك</td>
+                  </tr>
+                </tbody>
+              </table>
+              {plan.models_without_kg.length > 0 && (
+                <p className="text-[11px] text-amber-700 px-4 py-2 border-t border-gray-100">مش محسوب: {plan.models_without_kg.join('، ')} — اكتب كيلو القطعة في «تكلفة الموديلات»</p>
+              )}
+            </div>
+          )}
+
           {plan.models.length === 0 && <p className="text-center text-gray-400 py-10">مفيش بيع في الفترة دي</p>}
 
           <div className="space-y-4">
@@ -89,7 +129,7 @@ export default function ProductionPlan() {
                 <div className="flex items-center justify-between px-4 py-2.5 bg-gray-50 border-b border-gray-200">
                   <h3 className="font-bold text-gray-800">{m.name} <span className="text-xs text-gray-400 font-normal">{m.code}</span></h3>
                   {m.to_cut > 0
-                    ? <span className="inline-flex items-center gap-1 text-sm font-bold text-blue-700"><Scissors size={14} /> {fmt(m.to_cut)} قطعة</span>
+                    ? <span className="inline-flex items-center gap-1 text-sm font-bold text-blue-700"><Scissors size={14} /> {fmt(m.to_cut)} قطعة{m.fabric_kg > 0 && <span className="text-[11px] font-normal text-gray-500">≈ {fmt(m.fabric_kg)} ك قماش</span>}</span>
                     : <span className="text-xs text-emerald-600">كفاية ✓</span>}
                 </div>
                 <table className="w-full text-sm table-fixed">

@@ -18,5 +18,6 @@ import './saleSlots.test';
 import './customers.test';
 import './stockAlerts.test';
 import './productionPlan.test';
+import './modelCosts.test';
 
 runAll();
