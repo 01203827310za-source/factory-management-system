@@ -11,6 +11,7 @@
  *   2) GET /api/assistant-write/confirm?token=<token>
  *        -> runs the change once. Re-sending the same token never runs it again.
  *
+ * Catalog photos: POST /api/assistant-write/design (see below) — the only non-GET call.
  * ops: GET /propose with an unknown op lists them all. Create / update only — nothing is ever deleted (owner-approved scope:
  *   every data-entry screen: sales, expenses, stock, production, returns, fabric, cutting, accessories, debts, client accounts,
  *   payment log, marketers, fixed assets, print orders, charity, cash counts / adjustments, payroll entries).
@@ -79,6 +80,27 @@ function requireWriteKey(req: Request, res: Response, next: NextFunction) {
   next();
 }
 router.use(requireWriteKey);
+// The one non-GET op: a catalog photo is too big for a URL, so it is POSTed once (no propose/confirm — the photo is
+// the preview; it only ever ADDS a design, which can be hidden from the catalog page, never deleted).
+//   POST /api/assistant-write/design  { image: base64, model_code, color, title? }
+router.post('/design', async (req, res, next) => {
+  try {
+    const user = await assistantUser();
+    if (!user) return res.status(409).json({ message: 'Assistant user is missing or inactive' });
+    const body = { image: String(req.body?.image ?? ''), model_code: String(req.body?.model_code ?? ''), color: String(req.body?.color ?? ''), title: String(req.body?.title ?? '') };
+    const token = jwt.sign(
+      { userId: user.id, username: user.username, role: user.role, permissions: await getEffectivePermissionKeys(user.id) },
+      process.env.JWT_SECRET!,
+      { expiresIn: '2m' },
+    );
+    const result = await callApi('POST', '/api/designs', token, body, null);
+    await prisma.auditLog.create({
+      data: { user_id: user.id, user_name: user.username, module: AUDIT_MODULE, action: 'CREATE', record_id: randomUUID(),
+              after_data: JSON.stringify({ op: 'design.create', model_code: body.model_code, color: body.color, bytes: body.image.length }), description: `HTTP ${result.status}` },
+    });
+    return res.status(result.status >= 200 && result.status < 300 ? 200 : 422).json({ op: 'design.create', status: result.status, result: result.body });
+  } catch (err) { next(err); }
+});
 router.use((req, res, next) => (req.method === 'GET' ? next() : res.status(405).json({ message: 'GET only' })));
 
 type Payload = { op: string; id: number | null; season_id: number | null; data: Record<string, unknown>; nonce: string; exp: number };
