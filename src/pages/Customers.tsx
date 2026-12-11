@@ -260,7 +260,7 @@ export default function Customers() {
         </div>
       )}
 
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <div className="flex flex-wrap gap-2">
         {tabs.map(t => (
           <button key={t.key} onClick={() => setTab(t.key)}
             className={`flex items-center gap-1.5 px-3 py-2 text-sm rounded-lg whitespace-nowrap border
@@ -285,7 +285,7 @@ export default function Customers() {
           </div>
           {todayShown.length === 0
             ? <p className="text-center text-gray-400 py-10">{showSent ? 'مفيش حد مستني رد' : 'مفيش حد محتاج يتكلم النهارده 👌'}</p>
-            : <div className="grid gap-3 md:grid-cols-2">{todayShown.map(c => <CustomerCard key={c.phone} c={c} canWrite={canWrite} onContact={recordReorder} />)}</div>}
+            : <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{todayShown.map(c => <CustomerCard key={c.phone} c={c} canWrite={canWrite} onContact={recordReorder} />)}</div>}
         </>
       ) : tab === 'feedback' ? (
         <>
@@ -297,7 +297,7 @@ export default function Customers() {
           </div>
           {feedbackShown.length === 0
             ? <p className="text-center text-gray-400 py-10">مفيش حد مستني رأيه دلوقتي 👌</p>
-            : <div className="grid gap-3 md:grid-cols-2">{feedbackShown.map(f => <FeedbackCard key={f.sale_id} f={f} canWrite={canWrite} onFeedback={recordFeedback} />)}</div>}
+            : <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{feedbackShown.map(f => <FeedbackCard key={f.sale_id} f={f} canWrite={canWrite} onFeedback={recordFeedback} />)}</div>}
         </>
       ) : (
         <>
@@ -317,7 +317,7 @@ export default function Customers() {
             </select>
           </div>
           <p className="text-xs text-gray-500">{fmt(allFiltered.length)} عميل • مترتبين من اللي اشترى أكتر</p>
-          <div className="grid gap-3 md:grid-cols-2">{allFiltered.map(c => <CustomerCard key={c.phone} c={c} canWrite={canWrite} onContact={recordReorder} />)}</div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{allFiltered.map(c => <CustomerCard key={c.phone} c={c} canWrite={canWrite} onContact={recordReorder} />)}</div>
         </>
       )}
     </div>
