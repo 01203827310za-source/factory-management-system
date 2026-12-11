@@ -8,8 +8,8 @@ const fmt = (n: number, d = 0) => n.toLocaleString('ar-EG', { maximumFractionDig
 const FIELDS: { key: keyof CostParts; label: string; hint: string; step: string }[] = [
   { key: 'kg_per_piece', label: 'قماش للقطعة (كيلو)', hint: 'من القصات اللي فاتت', step: '0.01' },
   { key: 'fabric_price_per_kg', label: 'سعر كيلو القماش', hint: 'متوسط مشتريات القماش', step: '1' },
-  { key: 'labor', label: 'مصنعية (قص + خياطة)', hint: 'تقدير من المصروفات', step: '1' },
-  { key: 'printing', label: 'طباعة / تطريز', hint: 'تقدير من المصروفات', step: '1' },
+  { key: 'labor', label: 'مصنعية (قص + خياطة)', hint: '', step: '1' },
+  { key: 'printing', label: 'طباعة / تطريز', hint: '', step: '1' },
   { key: 'accessories', label: 'إكسسوار (سوست، أكياس، تيكت)', hint: '', step: '1' },
   { key: 'other', label: 'حاجات تانية', hint: '', step: '1' },
 ];
@@ -41,7 +41,7 @@ function ModelCard({ row, canEdit, onSaved }: { row: ModelCostRow; canEdit: bool
         <div className="min-w-0">
           <h3 className="font-bold text-gray-800">{row.name} <span className="text-xs text-gray-400 font-normal">{row.code}</span></h3>
           <p className="text-xs text-gray-500 mt-0.5">
-            {row.saved ? `محفوظة ${row.saved.updated_at}${row.saved.updated_by ? ` — ${row.saved.updated_by}` : ''}` : 'لسه ما اتحفظتش — الأرقام دي تقديرية من بيانات الموسم'}
+            {row.saved ? `محفوظة ${row.saved.updated_at}${row.saved.updated_by ? ` — ${row.saved.updated_by}` : ''}` : 'لسه ما اتحفظتش — القماش مقترح، والباقي اكتبه'}
           </p>
         </div>
         <div className="text-left shrink-0">
@@ -114,8 +114,7 @@ export default function ModelCosts() {
         </button>
       </div>
       <p className="text-xs text-gray-500 leading-relaxed bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-        الأرقام المقترحة محسوبة من الموسم: كيلو القماش من القصات، وسعره من مشتريات القماش، والمصنعية والطباعة = المصروف ÷ القطع المنتجة (تقدير تقريبي).
-        اكتب الأرقام الحقيقية لو تعرفها. «احفظ وطبّق» بيغيّر تكلفة القطعة على كل ألوان الموديل في المخزون، فالربح يتحسب صح من دلوقتي — الأوردرات اللي اتشحنت قبل كده بتفضل بتكلفتها القديمة.
+        المقترح بس للقماش: الكيلو من القصات اللي فاتت، وسعره من مشتريات القماش. المصنعية والطباعة والإكسسوار اكتبهم إنت — مش متسجلين في السيستم بالقطعة. «احفظ وطبّق» بيغيّر تكلفة القطعة على كل ألوان الموديل في المخزون، فالربح يتحسب صح من دلوقتي — الأوردرات اللي اتشحنت قبل كده بتفضل بتكلفتها القديمة.
       </p>
       {loading && !rows.length ? <p className="text-center text-gray-400 py-10">جاري التحميل...</p> : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

@@ -81,8 +81,7 @@ export function buildModelCosts(input: {
   const spend = (words: string[]) => input.expenses
     .filter(e => words.some(w => String(e.statement ?? '').includes(w)))
     .reduce((n, e) => n + (Number(e.amount_out) || 0), 0);
-  const laborPerPiece = produced > 0 ? Math.round(spend(LABOR_WORDS) / produced) : 0;
-  const printPerPiece = produced > 0 ? Math.round(spend(PRINT_WORDS) / produced) : 0;
+  void produced; void spend; // kept for a later per-piece suggestion
 
   const models = new Map<string, { name: string; costs: number[] }>();
   for (const c of input.cards) {
@@ -114,8 +113,10 @@ export function buildModelCosts(input: {
     const suggested = {
       kg_per_piece: k?.perPiece ?? 0,
       fabric_price_per_kg: fabricPrice,
-      labor: laborPerPiece * parts,
-      printing: printPerPiece * parts,
+      // Labour and printing are not suggested: the ledger doesn't hold them per piece (owner: a hoodie's
+      // labour alone is 45, the ledger average gives 12). They stay 0 until the owner types them.
+      labor: 0,
+      printing: 0,
       accessories: 0,
       other: 0,
       kg_basis: { kg: round(k?.kg ?? 0, 1), pieces: k?.pieces ?? 0 },

@@ -28,8 +28,8 @@ test('model cost: suggestions, saved parts win, total and cards that disagree', 
   const h = rows.find(r => r.code === '1001')!;
   assert.equal(h.suggested.kg_per_piece, 0.7);
   assert.equal(h.suggested.fabric_price_per_kg, 315);
-  assert.equal(h.suggested.labor, 30); assert.equal(h.suggested.printing, 20);
-  assert.equal(h.total, 0.7 * 315 + 30 + 20);
+  assert.equal(h.suggested.labor, 0); assert.equal(h.suggested.printing, 0);
+  assert.equal(h.total, 0.7 * 315);
   assert.equal(h.card_cost, 250);
   const j = rows.find(r => r.code === '1003')!;
   assert.equal(j.total, 0.8 * 300 + 40 + 30 + 15);
