@@ -162,6 +162,7 @@ export default function Customers() {
   const [search, setSearch] = useState('');
   const [segment, setSegment] = useState<'' | CustomerRow['segment'] | 'vip'>('');
   const [showAnswered, setShowAnswered] = useState(false);
+  const [showSent, setShowSent] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -178,7 +179,7 @@ export default function Customers() {
     try {
       await customersApi.addContact({ phone: c.phone, kind: 'reorder', status, note });
       const today = new Date(Date.now() + 2 * 3600_000).toISOString().slice(0, 10);
-      setCustomers(prev => prev.map(x => x.phone === c.phone ? { ...x, reorder: { status, note, at: today, by: '' } } : x));
+      setCustomers(prev => prev.map(x => x.phone === c.phone ? { ...x, due_today: false, reorder: { status, note, at: today, by: '' } } : x));
       if (status !== 'اتبعتله' || note) toast('success', 'اتسجلت المتابعة');
     } catch (e: unknown) { toast('error', e instanceof Error ? e.message : 'خطأ في الحفظ'); throw e; }
   };
@@ -192,7 +193,8 @@ export default function Customers() {
   };
 
   const dueToday = useMemo(() => customers.filter(c => c.due_today), [customers]);
-  const waitingFeedback = useMemo(() => feedback.filter(f => !f.feedback || f.feedback.status === 'اتبعتله'), [feedback]);
+  const waitingFeedback = useMemo(() => feedback.filter(f => !f.feedback), [feedback]);
+  const sentReorder = useMemo(() => customers.filter(c => !c.due_today && c.reorder?.status === 'اتبعتله'), [customers]);
   const problems = useMemo(() => feedback.filter(f => f.feedback?.status === 'عنده مشكلة'), [feedback]);
   const counts = useMemo(() => ({
     active: customers.filter(c => c.segment === 'active').length,
@@ -211,7 +213,8 @@ export default function Customers() {
     return r;
   }, [customers, segment, search]);
 
-  const feedbackShown = showAnswered ? feedback : waitingFeedback;
+  const feedbackShown = showAnswered ? feedback.filter(f => f.feedback) : waitingFeedback;
+  const todayShown = showSent ? sentReorder : dueToday;
 
   const tabs: { key: Tab; label: string; count: number; icon: React.ReactNode }[] = [
     { key: 'today', label: 'كلّم النهارده', count: dueToday.length, icon: <PhoneCall size={15} /> },
@@ -272,17 +275,24 @@ export default function Customers() {
         <p className="text-center text-gray-400 py-10">جاري التحميل...</p>
       ) : tab === 'today' ? (
         <>
-          <p className="text-xs text-gray-500">محلات ما طلبتش من أسبوعين أو أكتر، ومفيش ليها بوليصة عند شركة الشحن، وما اتكلمتش الأسبوع ده — مترتبة من اللي اشترى أكتر. دوس واتساب والرسالة هتفتح جاهزة، وبعد ما يرد سجّل قال إيه.</p>
-          {dueToday.length === 0
-            ? <p className="text-center text-gray-400 py-10">مفيش حد محتاج يتكلم النهارده 👌</p>
-            : <div className="grid gap-3 md:grid-cols-2">{dueToday.map(c => <CustomerCard key={c.phone} c={c} canWrite={canWrite} onContact={recordReorder} />)}</div>}
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs text-gray-500">{showSent
+              ? 'اللي اتبعتلهم ولسه ما ردوش — لما يرد سجّل قال إيه.'
+              : 'محلات ما طلبتش من أسبوعين أو أكتر ومفيش ليها بوليصة عند شركة الشحن — مترتبة من اللي اشترى أكتر. دوس واتساب والرسالة تتفتح جاهزة، والمحل يتشال من القايمة على طول.'}</p>
+            <label className="flex items-center gap-1.5 text-xs text-gray-600 whitespace-nowrap">
+              <input type="checkbox" checked={showSent} onChange={e => setShowSent(e.target.checked)} /> اللي اتبعتلهم ({fmt(sentReorder.length)})
+            </label>
+          </div>
+          {todayShown.length === 0
+            ? <p className="text-center text-gray-400 py-10">{showSent ? 'مفيش حد مستني رد' : 'مفيش حد محتاج يتكلم النهارده 👌'}</p>
+            : <div className="grid gap-3 md:grid-cols-2">{todayShown.map(c => <CustomerCard key={c.phone} c={c} canWrite={canWrite} onContact={recordReorder} />)}</div>}
         </>
       ) : tab === 'feedback' ? (
         <>
           <div className="flex items-center justify-between gap-3">
-            <p className="text-xs text-gray-500">أي أوردر اتشحن وفلوسه اتحصلت من شركة الشحن في آخر 30 يوم بيظهر هنا لوحده — اسأله البضاعة وصلت إزاي.</p>
+            <p className="text-xs text-gray-500">{showAnswered ? 'اللي اتبعتلهم — لما يرد سجّل رأيه.' : 'أي أوردر اتشحن وفلوسه اتحصلت في آخر 30 يوم بيظهر هنا لوحده. دوس واتساب، والعميل يتشال من القايمة على طول.'}</p>
             <label className="flex items-center gap-1.5 text-xs text-gray-600 whitespace-nowrap">
-              <input type="checkbox" checked={showAnswered} onChange={e => setShowAnswered(e.target.checked)} /> اعرض اللي ردوا
+              <input type="checkbox" checked={showAnswered} onChange={e => setShowAnswered(e.target.checked)} /> اللي اتبعتلهم ({fmt(feedback.length - waitingFeedback.length)})
             </label>
           </div>
           {feedbackShown.length === 0
