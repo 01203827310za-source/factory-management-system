@@ -36,7 +36,7 @@ function Picker({ models, design, onAdd, onClose }: { models: CModel[]; design: 
           <h3 className="font-bold text-gray-800">{models[0]?.name}{design ? ` ${design.color} — ${design.code}` : ''}</h3>
           <button onClick={onClose} aria-label="إغلاق" className="p-1.5 hover:bg-gray-100 rounded-full"><X size={18} /></button>
         </div>
-        {design && <img src={`${ORIGIN}${design.image}`} alt={design.code} className="w-full max-h-72 object-contain rounded-xl bg-gray-50" />}
+        {design && <img src={`${ORIGIN}${design.image}`} alt={design.code} className="w-full max-h-[60vh] object-contain rounded-xl bg-gray-50" />}
         {models.length > 1 && (
           <div>
             <p className="text-sm text-gray-600 mb-1.5">اطبعه على</p>
@@ -139,23 +139,26 @@ export default function PublicCatalog() {
                 </button>
               ))}
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {data.designs.filter(d => !piece || d.model_code === piece).map(d => {
                 const model = data.printable.find(m => m.code === d.model_code);
                 if (!model) return null;
                 return (
                 <button key={d.code} onClick={() => setPicking({ design: d, models: [model] })} className="text-right bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-md transition">
-                  <div className="relative aspect-square bg-gray-100">
+                  <div className="relative aspect-[3/4] bg-gray-100">
                     <img src={`${ORIGIN}${d.image}`} alt={d.code} loading="lazy" className="w-full h-full object-cover" />
                     {d.popular && <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 text-[11px] bg-orange-500 text-white rounded-full px-2 py-0.5"><Flame size={11} /> الأكتر طلبًا</span>}
                     {!d.popular && d.is_new && <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 text-[11px] bg-emerald-600 text-white rounded-full px-2 py-0.5"><Sparkles size={11} /> جديد</span>}
                   </div>
-                  <div className="px-3 py-2">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-gray-800 text-sm">{model.name} {d.color}</span>
-                      <span className="text-sm font-bold text-[#1e3a5f]">{fmt(model.price)} ج</span>
+                  <div className="px-4 py-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="font-bold text-gray-800">{model.name} {d.color}</span>
+                      <span className="font-bold text-[#1e3a5f] whitespace-nowrap">{fmt(model.price)} ج</span>
                     </div>
-                    <span className="text-[11px] text-gray-400">{d.code}</span>
+                    <div className="flex items-center justify-between mt-1">
+                      <span className="text-xs text-gray-400">{d.code}</span>
+                      <span className="text-xs text-white bg-[#1e3a5f] rounded-lg px-3 py-1">اطلب</span>
+                    </div>
                   </div>
                 </button>
                 );
