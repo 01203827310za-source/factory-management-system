@@ -18,7 +18,7 @@ test('catalog: best sellers first, unordered old designs hide themselves, manual
   ];
   const st = designStats(sales, '2026-12-11', 14);
   assert.equal(st.get('T-101')!.orders_recent, 2); assert.equal(st.get('T-103'), undefined); assert.equal(st.get('T-104')!.orders_recent, 0);
-  const d = (id: number, code: string, created: string, active = true) => ({ id, code, title: '', active, created_at: `${created}T10:00:00Z` });
+  const d = (id: number, code: string, created: string, active = true) => ({ id, code, title: '', model_code: '1001', active, created_at: `${created}T10:00:00Z` });
   const v = designViews([d(1, 'T-101', '2026-11-01'), d(2, 'T-102', '2026-11-01'), d(3, 'T-103', '2026-12-10'), d(4, 'T-104', '2026-11-01'), d(5, 'T-105', '2026-12-01', false)], st, '2026-12-11', 14);
   assert.deepEqual(v.filter(x => x.shown).map(x => x.code), ['T-101', 'T-102', 'T-103']);
   assert.equal(v.find(x => x.code === 'T-104')!.hidden_reason, 'no_orders');

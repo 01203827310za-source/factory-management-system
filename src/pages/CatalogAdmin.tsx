@@ -7,6 +7,7 @@ import { useAuth } from '../contexts/AuthContext';
 const API = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 const ORIGIN = API.replace(/\/api\/?$/, '');
 const fmt = (n: number) => n.toLocaleString('ar-EG');
+const PIECES: { code: string; name: string }[] = [{ code: '1001', name: 'هودي' }, { code: '1002', name: 'راوند' }, { code: '1003', name: 'جاكيت' }];
 const PRICE_LABELS: Record<string, string> = {
   '1001': 'هودي مطبوع', '1002': 'راوند مطبوع', '1003': 'جاكيت مطبوع', '1006': 'بربري', '1008': 'فيك فريندز', '1007': 'ريبرسنت', '1005': 'بنطلون سادة', '1004': 'ترنج',
 };
@@ -33,6 +34,7 @@ export default function CatalogAdmin() {
   const [prices, setPrices] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(0);
+  const [piece, setPiece] = useState('1001');
   const fileRef = useRef<HTMLInputElement>(null);
   const link = `${window.location.origin}/#catalog`;
 
@@ -52,7 +54,7 @@ export default function CatalogAdmin() {
     let done = 0;
     setUploading(files.length);
     for (const f of Array.from(files)) {
-      try { const img = await compress(f); const d = await designsApi.upload(img); done++; toast('success', `اتضاف ${d.code}`); }
+      try { const img = await compress(f); const d = await designsApi.upload(img, piece); done++; toast('success', `اتضاف ${d.code}`); }
       catch (e: unknown) { toast('error', `${f.name}: ${e instanceof Error ? e.message : 'خطأ'}`); }
       setUploading(n => n - 1);
     }
@@ -100,10 +102,16 @@ export default function CatalogAdmin() {
       {can('sales.create') && (
         <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-2">
           <p className="font-bold text-gray-800 text-sm">ارفع تصميمات جديدة</p>
-          <p className="text-xs text-gray-500">اختار صورة أو أكتر من الموبايل — كل صورة بتاخد رقم لوحدها (T-101، T-102…). اكتب الرقم ده في الأوردر لما حد يطلبه.</p>
+          <p className="text-xs text-gray-500">صورة القطعة عليها الطباعة. اختار القطعة الأول، وبعدين الصور (ممكن كذا صورة مرة واحدة) — كل صورة بتاخد رقم لوحدها (T-101، T-102…). اكتب الرقم ده في الأوردر لما حد يطلبه.</p>
+          <div className="flex gap-2">
+            {PIECES.map(p => (
+              <button key={p.code} type="button" onClick={() => setPiece(p.code)}
+                className={`px-4 py-1.5 rounded-lg border text-sm ${piece === p.code ? 'bg-[#1e3a5f] text-white border-[#1e3a5f]' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}>{p.name}</button>
+            ))}
+          </div>
           <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={e => upload(e.target.files)} />
           <button onClick={() => fileRef.current?.click()} disabled={uploading > 0} className="inline-flex items-center gap-1.5 px-4 py-2 text-sm bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 disabled:opacity-50">
-            <Upload size={15} /> {uploading > 0 ? `بيترفع... (${fmt(uploading)})` : 'اختار الصور'}
+            <Upload size={15} /> {uploading > 0 ? `بيترفع... (${fmt(uploading)})` : `اختار صور ${PIECES.find(p => p.code === piece)?.name}`}
           </button>
         </div>
       )}
@@ -119,7 +127,7 @@ export default function CatalogAdmin() {
               </div>
               <div className="p-2 space-y-1">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-sm text-gray-800">{d.code}</span>
+                  <span className="font-bold text-sm text-gray-800">{d.code} <span className="text-[11px] font-normal text-gray-500">{PIECES.find(p => p.code === d.model_code)?.name ?? '—'}</span></span>
                   {can('sales.edit') && (
                     <button onClick={() => toggle(d)} title={d.active ? 'شيله من الكتالوج' : 'رجّعه'} className="p-1 text-gray-500 hover:bg-gray-100 rounded">
                       {d.active ? <Eye size={15} /> : <EyeOff size={15} />}

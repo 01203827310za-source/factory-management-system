@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS "designs" (
   "id" SERIAL PRIMARY KEY,
   "code" TEXT NOT NULL,
   "title" TEXT NOT NULL DEFAULT '',
+  "model_code" TEXT NOT NULL DEFAULT '',
   "image" BYTEA NOT NULL,
   "mime" TEXT NOT NULL DEFAULT 'image/jpeg',
   "active" BOOLEAN NOT NULL DEFAULT true,

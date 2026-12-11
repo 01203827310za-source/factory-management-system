@@ -919,6 +919,7 @@ model Design {
   id         Int      @id @default(autoincrement())
   code       String   @unique          // T-101, T-102…
   title      String   @default("")
+  model_code String   @default("")   // the piece in the photo (1001 هودي، 1002 راوند، 1003 جاكيت)
   image      Bytes
   mime       String   @default("image/jpeg")
   active     Boolean  @default(true)    // false = taken out of the catalog by hand

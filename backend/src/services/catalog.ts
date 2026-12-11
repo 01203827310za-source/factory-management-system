@@ -65,7 +65,7 @@ export function designStats(sales: SaleRow[], today: string, days: number): Map<
   return out;
 }
 
-export interface DesignRow { id: number; code: string; title: string; active: boolean; created_at: Date | string; }
+export interface DesignRow { id: number; code: string; title: string; model_code: string; active: boolean; created_at: Date | string; }
 export interface DesignView extends DesignRow, DesignStat { age_days: number; shown: boolean; hidden_reason: '' | 'manual' | 'no_orders'; popular: boolean; }
 export function designViews(designs: DesignRow[], stats: Map<string, DesignStat>, today: string, hideAfter: number): DesignView[] {
   const views = designs.map(d => {

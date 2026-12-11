@@ -10,7 +10,7 @@ const SERIES = 4;
 const fmt = (n: number) => n.toLocaleString('ar-EG');
 
 interface CModel { code: string; name: string; price: number; colors: { color: string; low: boolean }[]; }
-interface CDesign { code: string; title: string; popular: boolean; is_new: boolean; image: string; }
+interface CDesign { code: string; title: string; model_code: string; popular: boolean; is_new: boolean; image: string; }
 interface Catalog { whatsapp: string; designs: CDesign[]; printable: CModel[]; ready: CModel[]; }
 interface Line { key: string; design: string | null; model: CModel; color: string; series: number; }
 
@@ -33,7 +33,7 @@ function Picker({ models, design, onAdd, onClose }: { models: CModel[]; design: 
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
       <div className="relative bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-4 space-y-4 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between">
-          <h3 className="font-bold text-gray-800">{design ? `تصميم ${design.code}` : models[0]?.name}</h3>
+          <h3 className="font-bold text-gray-800">{models[0]?.name}{design ? ` — ${design.code}` : ''}</h3>
           <button onClick={onClose} aria-label="إغلاق" className="p-1.5 hover:bg-gray-100 rounded-full"><X size={18} /></button>
         </div>
         {design && <img src={`${ORIGIN}${design.image}`} alt={design.code} className="w-full max-h-72 object-contain rounded-xl bg-gray-50" />}
@@ -86,6 +86,7 @@ export default function PublicCatalog() {
   const [data, setData] = useState<Catalog | null>(null);
   const [error, setError] = useState('');
   const [picking, setPicking] = useState<{ design: CDesign | null; models: CModel[] } | null>(null);
+  const [piece, setPiece] = useState('');
   const [cart, setCart] = useState<Line[]>([]);
   const [showCart, setShowCart] = useState(false);
   const [name, setName] = useState('');
@@ -106,7 +107,7 @@ export default function PublicCatalog() {
 
   const message = () => [
     'أهلاً، عايز أطلب من الكتالوج:',
-    ...cart.map(l => `• ${l.design ? `${l.design} على ` : ''}${l.model.name} ${l.color} — ${l.series} سرية (${l.series * SERIES} قطعة × ${l.model.price})`),
+    ...cart.map(l => `• ${l.model.name} ${l.color}${l.design ? ` (${l.design})` : ''} — ${l.series} سرية (${l.series * SERIES} قطعة × ${l.model.price})`),
     `الإجمالي: ${total.toLocaleString('en-US')} ج + الشحن`,
     name.trim() ? `الاسم / المحل: ${name.trim()}` : '',
     city.trim() ? `المحافظة: ${city.trim()}` : '',
@@ -121,31 +122,43 @@ export default function PublicCatalog() {
       <header className="bg-[#1e3a5f] text-white px-4 py-5">
         <div className="max-w-5xl mx-auto">
           <h1 className="text-2xl font-bold">BAX</h1>
-          <p className="text-sm text-white/80 mt-0.5">كتالوج الجملة للمحلات — اختار التصميم واللون وعدد السريات، والطلب يوصلنا على الواتساب</p>
+          <p className="text-sm text-white/80 mt-0.5">كتالوج الجملة للمحلات — اختار الموديل واللون وعدد السريات، والطلب يوصلنا على الواتساب</p>
         </div>
       </header>
 
       <main className="max-w-5xl mx-auto px-4 py-5 space-y-8">
         {data.designs.length > 0 && data.printable.length > 0 && (
           <section>
-            <h2 className="text-lg font-bold text-gray-800 mb-1">🎨 التصميمات</h2>
-            <p className="text-xs text-gray-500 mb-3">
-              أي تصميم بيتطبع على: {data.printable.map(m => `${m.name} ${fmt(m.price)} ج`).join(' • ')} (سعر القطعة)
-            </p>
+            <h2 className="text-lg font-bold text-gray-800 mb-2">🎨 الموديلات المطبوعة</h2>
+            <div className="flex flex-wrap gap-2 mb-3">
+              {[{ code: '', name: 'الكل', price: 0 }, ...data.printable.filter(m => data.designs.some(d => d.model_code === m.code))].map(m => (
+                <button key={m.code} onClick={() => setPiece(m.code)}
+                  className={`px-3 py-1.5 rounded-full border text-sm ${piece === m.code ? 'bg-[#1e3a5f] text-white border-[#1e3a5f]' : 'bg-white border-gray-300 text-gray-700'}`}>
+                  {m.name}{m.price ? <span className="text-xs opacity-75"> • {fmt(m.price)} ج</span> : null}
+                </button>
+              ))}
+            </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-              {data.designs.map(d => (
-                <button key={d.code} onClick={() => setPicking({ design: d, models: data.printable })} className="text-right bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-md transition">
+              {data.designs.filter(d => !piece || d.model_code === piece).map(d => {
+                const model = data.printable.find(m => m.code === d.model_code);
+                if (!model) return null;
+                return (
+                <button key={d.code} onClick={() => setPicking({ design: d, models: [model] })} className="text-right bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-md transition">
                   <div className="relative aspect-square bg-gray-100">
                     <img src={`${ORIGIN}${d.image}`} alt={d.code} loading="lazy" className="w-full h-full object-cover" />
                     {d.popular && <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 text-[11px] bg-orange-500 text-white rounded-full px-2 py-0.5"><Flame size={11} /> الأكتر طلبًا</span>}
                     {!d.popular && d.is_new && <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 text-[11px] bg-emerald-600 text-white rounded-full px-2 py-0.5"><Sparkles size={11} /> جديد</span>}
                   </div>
-                  <div className="px-3 py-2 flex items-center justify-between">
-                    <span className="font-bold text-gray-800 text-sm">{d.code}</span>
-                    <span className="text-xs text-[#1e3a5f]">اطلب</span>
+                  <div className="px-3 py-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-gray-800 text-sm">{model.name}</span>
+                      <span className="text-sm font-bold text-[#1e3a5f]">{fmt(model.price)} ج</span>
+                    </div>
+                    <span className="text-[11px] text-gray-400">{d.code}</span>
                   </div>
                 </button>
-              ))}
+                );
+              })}
             </div>
           </section>
         )}
@@ -180,7 +193,7 @@ export default function PublicCatalog() {
               <div className="space-y-2 mb-3 max-h-[50vh] overflow-y-auto">
                 {cart.map(l => (
                   <div key={l.key} className="flex items-center justify-between gap-2 text-sm">
-                    <span className="min-w-0 truncate">{l.design ? `${l.design} على ` : ''}{l.model.name} {l.color}</span>
+                    <span className="min-w-0 truncate">{l.model.name} {l.color}{l.design ? ` (${l.design})` : ''}</span>
                     <div className="flex items-center gap-2 shrink-0">
                       <Stepper value={l.series} onChange={v => setCart(prev => prev.map(x => x.key === l.key ? { ...x, series: v } : x))} />
                       <button aria-label="شيل" onClick={() => setCart(prev => prev.filter(x => x.key !== l.key))} className="p-1 text-gray-400 hover:text-red-600"><X size={16} /></button>

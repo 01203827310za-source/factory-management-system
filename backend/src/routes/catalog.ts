@@ -52,7 +52,7 @@ async function stockColors(seasonId: number) {
 }
 
 async function views(sales: { designs: string; order_status: string; created_at: Date }[], settings: CatalogSettings) {
-  const designs = await prisma.design.findMany({ select: { id: true, code: true, title: true, active: true, created_at: true } });
+  const designs = await prisma.design.findMany({ select: { id: true, code: true, title: true, model_code: true, active: true, created_at: true } });
   return designViews(designs, designStats(sales, cairoToday(), settings.hide_after_days), cairoToday(), settings.hide_after_days);
 }
 
@@ -65,12 +65,14 @@ publicCatalogRouter.get('/', async (_req, res) => {
     const settings = await loadSettings();
     if (!seasonId) return res.json({ designs: [], printable: [], ready: [], whatsapp: settings.whatsapp });
     const { stock, sales } = await stockColors(seasonId);
-    const shown = (await views(sales, settings)).filter(v => v.shown);
+    const printable = catalogModels(settings.printable, stock, settings.prices);
+    // A photo shows one piece (hoodie, round…): it is offered on that piece, and only while that piece has colours in stock.
+    const shown = (await views(sales, settings)).filter(v => v.shown && printable.some(m => m.code === v.model_code));
     res.setHeader('Cache-Control', 'public, max-age=60');
     res.json({
       whatsapp: settings.whatsapp,
-      designs: shown.map(d => ({ code: d.code, title: d.title, popular: d.popular, is_new: d.age_days < 3, image: `/api/public/catalog/designs/${encodeURIComponent(d.code)}.jpg` })),
-      printable: catalogModels(settings.printable, stock, settings.prices),
+      designs: shown.map(d => ({ code: d.code, title: d.title, model_code: d.model_code, popular: d.popular, is_new: d.age_days < 3, image: `/api/public/catalog/designs/${encodeURIComponent(d.code)}.jpg` })),
+      printable,
       ready: catalogModels(settings.ready, stock, settings.prices),
     });
   } catch (err) {
@@ -114,12 +116,15 @@ designsRouter.post('/', async (req: Request, res: Response) => {
   const isPng = buf[0] === 0x89 && buf[1] === 0x50;
   const isWebp = buf.slice(8, 12).toString() === 'WEBP';
   if (!isJpeg && !isPng && !isWebp) return res.status(400).json({ message: 'الصورة لازم تكون JPG أو PNG' });
+  const model_code = String(req.body?.model_code ?? '').trim();
+  const settings = await loadSettings();
+  if (!settings.printable.includes(model_code)) return res.status(400).json({ message: 'اختار القطعة اللي في الصورة (هودي / راوند / جاكيت)' });
   try {
     const codes = (await prisma.design.findMany({ select: { code: true } })).map(d => d.code);
     const code = nextDesignCode(codes);
     const d = await prisma.design.create({
-      data: { code, title: String(req.body?.title ?? '').slice(0, 120), image: buf, mime: isPng ? 'image/png' : isWebp ? 'image/webp' : 'image/jpeg', created_by: req.user?.username ?? '' },
-      select: { id: true, code: true, title: true },
+      data: { code, title: String(req.body?.title ?? '').slice(0, 120), model_code, image: buf, mime: isPng ? 'image/png' : isWebp ? 'image/webp' : 'image/jpeg', created_by: req.user?.username ?? '' },
+      select: { id: true, code: true, title: true, model_code: true },
     });
     logAudit({ user: req.user, module: 'Catalog', action: 'CREATE', record_id: d.id, after_data: d, description: `تصميم جديد ${d.code}` });
     res.status(201).json(d);
@@ -151,11 +156,15 @@ designsRouter.put('/settings', async (req: Request, res: Response) => {
 
 designsRouter.put('/:id', async (req: Request, res: Response) => {
   const id = Number(req.params.id);
-  const data: { title?: string; active?: boolean } = {};
+  const data: { title?: string; active?: boolean; model_code?: string } = {};
   if (typeof req.body?.title === 'string') data.title = req.body.title.slice(0, 120);
+  if (typeof req.body?.model_code === 'string') {
+    if (!(await loadSettings()).printable.includes(req.body.model_code)) return res.status(400).json({ message: 'قطعة غير صحيحة' });
+    data.model_code = req.body.model_code;
+  }
   if (typeof req.body?.active === 'boolean') data.active = req.body.active;
   try {
-    const d = await prisma.design.update({ where: { id }, data, select: { id: true, code: true, title: true, active: true } });
+    const d = await prisma.design.update({ where: { id }, data, select: { id: true, code: true, title: true, model_code: true, active: true } });
     logAudit({ user: req.user, module: 'Catalog', action: 'UPDATE', record_id: id, after_data: d, description: `تصميم ${d.code}${data.active === false ? ' اتشال من الكتالوج' : data.active ? ' رجع للكتالوج' : ''}` });
     res.json(d);
   } catch {

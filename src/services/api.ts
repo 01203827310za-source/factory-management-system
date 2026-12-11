@@ -1209,13 +1209,13 @@ export const lateWaybillsApi = {
 // ===== CATALOG (الكتالوج) =====
 export interface CatalogSettings { whatsapp: string; prices: Record<string, number>; printable: string[]; ready: string[]; hide_after_days: number; }
 export interface DesignView {
-  id: number; code: string; title: string; active: boolean; created_at: string;
+  id: number; code: string; title: string; model_code: string; active: boolean; created_at: string;
   orders_recent: number; orders_total: number; last_order: string | null;
   age_days: number; shown: boolean; hidden_reason: '' | 'manual' | 'no_orders'; popular: boolean;
 }
 export const designsApi = {
   list: () => get<{ settings: CatalogSettings; designs: DesignView[] }>('/designs'),
-  upload: (image: string, title = '') => post<{ id: number; code: string }>('/designs', { image, title }),
-  update: (id: number, data: { title?: string; active?: boolean }) => put<{ id: number }>(`/designs/${id}`, data),
+  upload: (image: string, model_code: string, title = '') => post<{ id: number; code: string }>('/designs', { image, model_code, title }),
+  update: (id: number, data: { title?: string; active?: boolean; model_code?: string }) => put<{ id: number }>(`/designs/${id}`, data),
   saveSettings: (data: { whatsapp?: string; prices?: Record<string, number> }) => put<CatalogSettings>('/designs/settings', data),
 };
