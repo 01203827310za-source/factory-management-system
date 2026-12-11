@@ -11,7 +11,9 @@ import prisma from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
 import { logAudit } from '../services/auditHelper';
 import { getSeasonId, seasonWhere } from '../services/seasonContext';
-import { buildModelCosts, partsTotal, validateCostParts } from '../services/modelCosts';
+import { buildModelCosts, overheadPerPiece, partsTotal, validateCostParts } from '../services/modelCosts';
+import { saleSlots } from '../services/readyStockPositions';
+import { cairoToday } from '../services/charity';
 
 const router = Router();
 router.use(authenticate);
@@ -32,6 +34,18 @@ export async function loadModelCosts(seasonId: number) {
 router.get('/', async (req: Request, res: Response) => {
   try { res.json(await loadModelCosts(await getSeasonId(req))); }
   catch (err) { console.error('model costs failed', err); res.status(500).json({ message: 'خطأ في تحميل التكاليف' }); }
+});
+
+router.get('/overhead', async (req: Request, res: Response) => {
+  try {
+    const where = seasonWhere(await getSeasonId(req));
+    const [expenses, sales, returns_] = await Promise.all([
+      prisma.expenseRevenue.findMany({ where, select: { date: true, operation_type: true, statement: true, amount_out: true } }),
+      prisma.sale.findMany({ where }),
+      prisma.returnItem.findMany({ where, select: { date: true, model_qty: true } }),
+    ]);
+    res.json(overheadPerPiece({ expenses, sales, returns_, today: cairoToday(), slotsOf: saleSlots }));
+  } catch (err) { console.error('overhead failed', err); res.status(500).json({ message: 'خطأ في حساب المصاريف' }); }
 });
 
 router.put('/:code', async (req: Request, res: Response) => {

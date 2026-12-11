@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { RefreshCw, Save } from 'lucide-react';
-import { modelCostsApi, type CostParts, type ModelCostRow } from '../services/api';
+import { modelCostsApi, type CostParts, type ModelCostRow, type Overhead } from '../services/api';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -15,7 +15,7 @@ const FIELDS: { key: keyof CostParts; label: string; hint: string; step: string 
 ];
 const total = (p: CostParts) => Math.round((p.kg_per_piece * p.fabric_price_per_kg + p.labor + p.printing + p.accessories + p.other) * 100) / 100;
 
-function ModelCard({ row, canEdit, onSaved }: { row: ModelCostRow; canEdit: boolean; onSaved: () => void }) {
+function ModelCard({ row, canEdit, onSaved, overhead }: { row: ModelCostRow; canEdit: boolean; onSaved: () => void; overhead: number | null }) {
   const toast = useToast();
   const start: CostParts = row.saved ?? row.suggested;
   const [parts, setParts] = useState<Record<keyof CostParts, string>>(() =>
@@ -71,6 +71,7 @@ function ModelCard({ row, canEdit, onSaved }: { row: ModelCostRow; canEdit: bool
           التكلفة على كروت المخزون دلوقتي: <b>{row.card_cost !== null ? `${fmt(row.card_cost)} ج` : row.card_costs.map(c => fmt(c)).join(' / ') + ' ج (مختلفة بين الألوان)'}</b>
           {diff !== null && diff !== 0 && <span className={diff > 0 ? 'text-red-600' : 'text-emerald-700'}> — الحقيقية {diff > 0 ? 'أعلى' : 'أقل'} بـ {fmt(Math.abs(diff))} ج</span>}
         </span>
+        {overhead !== null && <span className="block mt-1 text-[#1e3a5f]">+ مصاريف التشغيل {fmt(overhead)} ج = <b>{fmt(Math.round(t + overhead))} ج</b> — ده أقل سعر يغطي القطعة</span>}
       </div>
 
       {canEdit && (
@@ -93,10 +94,14 @@ export default function ModelCosts() {
   const [rows, setRows] = useState<ModelCostRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [version, setVersion] = useState(0);
+  const [overhead, setOverhead] = useState<Overhead | null>(null);
 
   const load = async () => {
     setLoading(true);
-    try { setRows(await modelCostsApi.list()); setVersion(v => v + 1); }
+    try {
+      const [list, oh] = await Promise.all([modelCostsApi.list(), modelCostsApi.overhead().catch(() => null)]);
+      setRows(list); setOverhead(oh); setVersion(v => v + 1);
+    }
     catch (e: unknown) { toast('error', e instanceof Error ? e.message : 'خطأ في التحميل'); }
     finally { setLoading(false); }
   };
@@ -113,12 +118,29 @@ export default function ModelCosts() {
           <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
         </button>
       </div>
+      {overhead && (
+        <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="font-bold text-gray-800 text-sm">مصاريف التشغيل على القطعة</p>
+              <p className="text-xs text-gray-600 mt-0.5">إيجار ومرتبات ومواصلات وإعلانات وغيره — آخر {fmt(overhead.days)} يوم: {fmt(overhead.expenses)} ج ÷ {fmt(overhead.pieces)} قطعة اتباعت (بعد المرتجع)</p>
+            </div>
+            <p className="text-2xl font-bold text-[#1e3a5f] shrink-0">{overhead.per_piece !== null ? `${fmt(overhead.per_piece)} ج` : '—'}</p>
+          </div>
+          {overhead.top.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 mt-2">
+              {overhead.top.map(t => <span key={t.statement} className="text-[11px] bg-white border border-blue-100 rounded px-2 py-0.5 text-gray-600">{t.statement}: {fmt(t.amount)}</span>)}
+            </div>
+          )}
+          <p className="text-[11px] text-gray-500 mt-2">بيتحسب لوحده كل يوم من المصروفات. مش بيدخل في تكلفة القطعة على المخزون (عشان المصروف ما يتحسبش مرتين) — بس لازم السعر يغطيه. المرتبات اللي مش متسجلة في المصروفات مش محسوبة.</p>
+        </div>
+      )}
       <p className="text-xs text-gray-500 leading-relaxed bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
         المقترح بس للقماش: الكيلو من القصات اللي فاتت، وسعره من مشتريات القماش. المصنعية والطباعة والإكسسوار اكتبهم إنت — مش متسجلين في السيستم بالقطعة. «احفظ وطبّق» بيغيّر تكلفة القطعة على كل ألوان الموديل في المخزون، فالربح يتحسب صح من دلوقتي — الأوردرات اللي اتشحنت قبل كده بتفضل بتكلفتها القديمة.
       </p>
       {loading && !rows.length ? <p className="text-center text-gray-400 py-10">جاري التحميل...</p> : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {rows.map(r => <ModelCard key={`${r.code}-${version}`} row={r} canEdit={can('model_prod.edit')} onSaved={load} />)}
+          {rows.map(r => <ModelCard key={`${r.code}-${version}`} row={r} canEdit={can('model_prod.edit')} onSaved={load} overhead={overhead?.per_piece ?? null} />)}
         </div>
       )}
     </div>

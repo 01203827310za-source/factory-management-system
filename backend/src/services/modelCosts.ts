@@ -180,3 +180,53 @@ export function fabricNeeds(
     return { color: n.color, needed_kg: needed, available_kg: available, short_kg: round(Math.max(0, needed - available), 1) };
   }).sort((a, b) => b.short_kg - a.short_kg || b.needed_kg - a.needed_kg);
 }
+
+// ---------- running costs per piece (rent, salaries, transport, ads…) ----------
+// Not part of a model's cost (it would count those expenses twice); shown beside it so prices cover them.
+// Rolling window: operating expenses of the last N days ÷ net pieces sold in the same days.
+export const OVERHEAD_DAYS = 30;
+const DIRECT_WORDS = ['قماش', 'مصنعي', 'طباع', 'تطريز', 'باترون', 'ديربي', 'سوست', 'خياط'];
+const isDirect = (st: string) => DIRECT_WORDS.some(w => st.includes(w)) || /(^|\s)قص(\s|$)/.test(st);
+const isRefund = (st: string) => st.includes('مرتجع');
+
+export interface Overhead {
+  days: number; from: string; to: string;
+  expenses: number; pieces: number; per_piece: number | null;
+  top: { statement: string; amount: number }[];
+}
+
+export function overheadPerPiece(input: {
+  expenses: { date: string; operation_type: string; statement: string; amount_out: number }[];
+  sales: { order_status: string; created_at: Date | string; [k: string]: unknown }[];
+  returns_: { date: string; model_qty: number }[];
+  today: string;
+  days?: number;
+  slotsOf: (s: Record<string, unknown>) => { qty: number }[];
+}): Overhead {
+  const days = input.days ?? OVERHEAD_DAYS;
+  const from = new Date(Date.parse(`${input.today}T00:00:00Z`) - (days - 1) * 86400_000).toISOString().slice(0, 10);
+  const inWin = (d: string) => d >= from && d <= input.today;
+  const byStatement = new Map<string, number>();
+  let expenses = 0;
+  for (const e of input.expenses) {
+    const st = String(e.statement ?? '').trim();
+    if (e.operation_type !== 'مصروف تشغيل' || !(e.amount_out > 0) || !inWin(String(e.date).slice(0, 10))) continue;
+    if (isDirect(st) || isRefund(st)) continue;
+    expenses += e.amount_out;
+    const key = st.split(/[-—:(]/)[0].trim() || st;
+    byStatement.set(key, (byStatement.get(key) ?? 0) + e.amount_out);
+  }
+  const cairo = (d: Date | string) => new Date(new Date(d).getTime() + 2 * 3600_000).toISOString().slice(0, 10);
+  let pieces = 0;
+  for (const s of input.sales) {
+    if (s.order_status === 'تم الإلغاء' || !inWin(cairo(s.created_at))) continue;
+    pieces += input.slotsOf(s).reduce((n, x) => n + x.qty, 0);
+  }
+  for (const r of input.returns_) if (inWin(String(r.date).slice(0, 10))) pieces -= Number(r.model_qty) || 0;
+  pieces = Math.max(0, pieces);
+  return {
+    days, from, to: input.today, expenses: Math.round(expenses), pieces,
+    per_piece: pieces > 0 ? Math.round(expenses / pieces) : null,
+    top: [...byStatement.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([statement, amount]) => ({ statement, amount: Math.round(amount) })),
+  };
+}

@@ -1192,8 +1192,10 @@ export interface ModelCostRow {
   suggested: CostParts & { kg_basis: { kg: number; pieces: number } };
   fabric_cost: number; total: number; card_cost: number | null; card_costs: number[];
 }
+export interface Overhead { days: number; from: string; to: string; expenses: number; pieces: number; per_piece: number | null; top: { statement: string; amount: number }[]; }
 export const modelCostsApi = {
   list: () => get<ModelCostRow[]>('/model-costs'),
+  overhead: () => get<Overhead>('/model-costs/overhead'),
   save: (code: string, parts: CostParts & { note?: string; apply_to_stock: boolean }) =>
     put<{ total: number; applied_to_stock: boolean }>(`/model-costs/${encodeURIComponent(code)}`, parts),
 };

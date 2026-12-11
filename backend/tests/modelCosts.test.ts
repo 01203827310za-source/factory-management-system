@@ -68,3 +68,26 @@ test('model costs and late waybills permissions', () => {
   assert.equal(permissionForRequest('PUT', '/model-costs/1001'), 'model_prod.edit');
   assert.equal(permissionForRequest('GET', '/late-waybills'), 'sales.view');
 });
+
+import { overheadPerPiece } from '../src/services/modelCosts';
+test('overhead: running expenses of the last 30 days ÷ net pieces sold, direct costs and refunds left out', () => {
+  const o = overheadPerPiece({
+    expenses: [
+      { date: '2026-12-02', operation_type: 'مصروف تشغيل', statement: 'ايجار', amount_out: 2500 },
+      { date: '2026-12-01', operation_type: 'مصروف تشغيل', statement: 'بنزين', amount_out: 500 },
+      { date: '2026-12-01', operation_type: 'مصروف تشغيل', statement: 'قماش', amount_out: 40000 },
+      { date: '2026-12-01', operation_type: 'مصروف تشغيل', statement: 'مصنعيه', amount_out: 3000 },
+      { date: '2026-12-01', operation_type: 'مصروف تشغيل', statement: 'قص', amount_out: 450 },
+      { date: '2026-12-01', operation_type: 'مصروف تشغيل', statement: 'مرتجع', amount_out: 9000 },
+      { date: '2026-12-01', operation_type: 'صدقة', statement: 'صدقة', amount_out: 1000 },
+      { date: '2026-10-01', operation_type: 'مصروف تشغيل', statement: 'ايجار', amount_out: 2500 },
+    ],
+    sales: [{ order_status: 'تم الصرف', created_at: '2026-12-05T10:00:00Z', q: 120 }, { order_status: 'تم الإلغاء', created_at: '2026-12-05T10:00:00Z', q: 50 }],
+    returns_: [{ date: '2026-12-06', model_qty: 20 }],
+    today: '2026-12-11',
+    slotsOf: s => [{ qty: Number(s.q) }],
+  });
+  assert.equal(o.expenses, 3000); assert.equal(o.pieces, 100); assert.equal(o.per_piece, 30);
+  assert.deepEqual(o.top.map(t => t.statement), ['ايجار', 'بنزين']);
+  assert.equal(o.from, '2026-11-12');
+});
