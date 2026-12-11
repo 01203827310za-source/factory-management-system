@@ -242,8 +242,9 @@ export default function Dashboard() {
           </div>
         </section>
         {/* Top Stats */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <StatCard title="إجمالي المبيعات" value={metrics.total_sales} icon={<ShoppingCart size={22} />} color="blue" onDetails={canDetails ? () => setCardBreakdown('sales') : undefined} />
+          <StatCard title="صافي المبيعات (بعد المرتجعات)" value={metrics.net_sales ?? 0} icon={<ShoppingCart size={22} />} color="blue" />
           <StatCard title="إجمالي المصاريف" value={metrics.total_expenses} icon={<TrendingDown size={22} />} color="red" onDetails={canDetails ? () => setCardBreakdown('expenses') : undefined} />
           <StatCard title="صافي الربح" value={metrics.net_profit} icon={metrics.net_profit >= 0 ? <TrendingUp size={22} /> : <TrendingDown size={22} />} color={metrics.net_profit >= 0 ? 'green' : 'red'} onDetails={canDetails ? () => setCardBreakdown('net_profit') : undefined} />
           <StatCard title="المتبقي من الديون" value={metrics.remaining_debts} icon={<AlertTriangle size={22} />} color="yellow" alert={metrics.remaining_debts > 0} />
@@ -303,6 +304,8 @@ export default function Dashboard() {
           <p className="text-xs text-gray-400 mb-4">مؤشرات منفصلة — لا تدخل قيمة الفاتورة في الكاش إلا بعد التحصيل الفعلي</p>
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
             <div className="bg-gray-50 rounded-lg p-3"><p className="text-xs text-gray-500">مبيعات خرجت من المصنع (معترف بها)</p><p className="font-bold text-blue-800">{fmt(metrics.recognized_sales ?? 0)} ج.م</p></div>
+            <div className="bg-gray-50 rounded-lg p-3"><p className="text-xs text-gray-500">مرتجعات اترد فلوسها (من المصاريف)</p><p className="font-bold text-red-700">{fmt(metrics.returns_refunded ?? 0)} ج.م · {(metrics.returned_pieces ?? 0).toLocaleString('ar-EG')} قطعة راجعة</p></div>
+            <div className="bg-gray-50 rounded-lg p-3"><p className="text-xs text-gray-500">صافي المبيعات (بعد المرتجعات) — الربح محسوب فيه المرتجع أصلًا</p><p className="font-bold text-blue-800">{fmt(metrics.net_sales ?? 0)} ج.م</p></div>
             <div className="bg-gray-50 rounded-lg p-3"><p className="text-xs text-gray-500">تكلفة البضاعة المباعة (بتكلفة الشحن المسجّلة)</p><p className="font-bold text-red-700">{fmt(metrics.cogs ?? 0)} ج.م</p></div>
             <div className="bg-gray-50 rounded-lg p-3"><p className="text-xs text-gray-500">هامش إجمالي (للأوردرات المسجّلة التكلفة)</p><p className="font-bold text-emerald-700">{fmt(metrics.gross_margin ?? 0)} ج.م</p></div>
             <div className="bg-gray-50 rounded-lg p-3"><p className="text-xs text-gray-500">مستحق عند شركة الشحن</p><p className="font-bold text-purple-700">{fmt(metrics.shipping_receivable ?? 0)} ج.م</p></div>

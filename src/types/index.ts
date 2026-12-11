@@ -354,6 +354,9 @@ export interface DashboardMetrics {
   wip_value: number;
   total_reservations: number;
   recognized_sales?: number;
+  returns_refunded?: number;
+  net_sales?: number;
+  returned_pieces?: number;
   costed_sales?: number;
   cogs?: number;
   gross_margin?: number;

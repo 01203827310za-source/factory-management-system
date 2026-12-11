@@ -12,6 +12,7 @@ import { analyseShipments, findReceivableOverlap } from '../services/receivables
 import { summarizeMissingStock } from '../services/missingStock';
 import { cairoToday, isValidMonth } from '../services/charity';
 import { monthlySalesByModel } from '../services/monthlySales';
+import { orderKey, refundsPaid, returnValueByOrder } from '../services/salesReturns';
 import { cancelledObligations, refundsByOrderNumber, refundsFor } from '../services/orderCancellation';
 
 const router = Router();
@@ -23,13 +24,14 @@ router.get('/monthly-sales', async (req: Request, res: Response) => {
     const month = req.query.month ? String(req.query.month) : cairoToday().slice(0, 7);
     if (!isValidMonth(month)) return res.status(400).json({ message: 'الشهر غير صالح (YYYY-MM)' });
     const seasonId = await getSeasonId(req);
-    const [sales, stock] = await Promise.all([
+    const [sales, stock, returns_] = await Promise.all([
       prisma.sale.findMany({ where: { ...seasonWhere(seasonId), order_status: 'تم الصرف' } }),
       prisma.readyStock.findMany({ where: seasonWhere(seasonId), orderBy: { id: 'asc' } }),
+      prisma.returnItem.findMany({ where: seasonWhere(seasonId) }),
     ]);
     const names = new Map<string, string>();
     stock.forEach(r => { const k = r.model_code.trim().toLowerCase(); if (!names.has(k) && r.product_name) names.set(k, r.product_name); });
-    return res.json({ season_id: seasonId, ...monthlySalesByModel(sales, month, names) });
+    return res.json({ season_id: seasonId, ...monthlySalesByModel(sales, month, names, returns_) });
   } catch (err) {
     console.error(err);
     return res.status(500).json({ message: 'خطأ في حساب المبيعات الشهرية' });
@@ -74,8 +76,10 @@ router.get('/', async (req: Request, res: Response) => {
     // Outstanding debts are an obligation shown on their own (remaining_debts), never subtracted from the cash in hand.
     const cashAvailable = totalIn - totalOut + cashAdjustments;
 
+    // Net of returns tied to an order (valued at the order's average price per piece).
+    const returnedByOrder = returnValueByOrder(sales, returns_);
     const salesByMarketer: Record<string, number> = {};
-    sales.forEach(s => { salesByMarketer[s.marketer] = (salesByMarketer[s.marketer] || 0) + s.invoice_value; });
+    sales.forEach(s => { salesByMarketer[s.marketer] = (salesByMarketer[s.marketer] || 0) + s.invoice_value - (returnedByOrder.get(orderKey(s.order_number))?.value ?? 0); });
 
     const orderStatusCounts: Record<string, number> = {};
     sales.forEach(s => { orderStatusCounts[s.order_status] = (orderStatusCounts[s.order_status] || 0) + 1; });
@@ -231,6 +235,11 @@ router.get('/', async (req: Request, res: Response) => {
     // reservations/cancellations) so existing cards don't change; these are separate metrics.
     const shippedSales = sales.filter(s => isStockDeducting(s.order_status));
     const recognizedSales = shippedSales.reduce((n, s) => n + s.invoice_value, 0);
+    // «صافي المبيعات»: what left the factory minus the money paid back for returns (those refunds are expenses, so
+    // profit already counts them — this is a sales figure, never subtracted from profit again).
+    const returnsRefunded = refundsPaid(expenses);
+    const netSales = recognizedSales - returnsRefunded;
+    const returnedPiecesTotal = returns_.reduce((n, r) => n + Math.max(0, r.model_qty), 0);
 
     const movements = await prisma.inventoryMovement.findMany({ where: seasonWhere(seasonId) });
     const saleById = new Map(sales.map(s => [s.id, s]));
@@ -401,6 +410,9 @@ router.get('/', async (req: Request, res: Response) => {
       wip_items: wipItems,
       receivable_items: receivableItems,
       recognized_sales: recognizedSales,
+      returns_refunded: returnsRefunded,
+      net_sales: netSales,
+      returned_pieces: returnedPiecesTotal,
       costed_sales: costedRevenue,
       cogs,
       gross_margin: costedRevenue - cogs,

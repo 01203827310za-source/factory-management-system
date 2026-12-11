@@ -631,6 +631,9 @@ export interface DashboardMetrics {
   wip_value: number;
   total_reservations: number;
   recognized_sales?: number;
+  returns_refunded?: number;
+  net_sales?: number;
+  returned_pieces?: number;
   costed_sales?: number;
   cogs?: number;
   gross_margin?: number;
@@ -1139,8 +1142,8 @@ export const cashReportApi = {
 // ===== MONTHLY UNITS SOLD BY MODEL (orders currently «تم الصرف», by payout month) =====
 export interface MonthlyModelSales {
   season_id: number; month: string;
-  rows: { model_code: string; model_name: string; qty: number; order_count: number; all_time_qty: number; colors: { color: string; qty: number }[] }[];
-  total_qty: number; order_count: number; estimated_orders: number; available_months: string[];
+  rows: { model_code: string; model_name: string; qty: number; order_count: number; all_time_qty: number; returned_qty?: number; colors: { color: string; qty: number }[] }[];
+  total_qty: number; order_count: number; total_returned?: number; estimated_orders: number; available_months: string[];
 }
 
 // ===== CUSTOMERS (العملاء): shops built from the orders + follow-ups =====

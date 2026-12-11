@@ -12,6 +12,7 @@
 import type { Sale } from '@prisma/client';
 import { collectionMonth } from './charity';
 import { saleLinesOf } from '../utils/saleLines';
+import { returnedPieces } from './salesReturns';
 
 /** ORDERED pieces per line (sales view): includes the sales-only extra that stock never sees. */
 const orderedSlots = (s: Sale) => saleLinesOf(s as unknown as Record<string, unknown>)
@@ -25,6 +26,8 @@ export type ModelSalesRow = {
   qty: number;
   order_count: number;
   all_time_qty: number;
+  /** pieces that came back in the month (by the return's date); qty above is already net of them */
+  returned_qty: number;
   colors: { color: string; qty: number }[];
 };
 
@@ -33,13 +36,15 @@ export type MonthlyModelSales = {
   rows: ModelSalesRow[];
   total_qty: number;
   order_count: number;
+  total_returned: number;
   estimated_orders: number;
   available_months: string[];
 };
 
 const key = (s: string) => s.trim().toLowerCase();
 
-export function monthlySalesByModel(sales: Sale[], month: string, modelNames: Map<string, string> = new Map()): MonthlyModelSales {
+export function monthlySalesByModel(sales: Sale[], month: string, modelNames: Map<string, string> = new Map(),
+  returns_: { order_number: string; model_code: string; model_color: string; model_qty: number; date: string }[] = []): MonthlyModelSales {
   const paid = sales.filter(s => s.order_status === STATUS_PAID_OUT);
   const rows = new Map<string, ModelSalesRow & { orders: Set<number>; colorMap: Map<string, number> }>();
   const months = new Set<string>();
@@ -53,7 +58,7 @@ export function monthlySalesByModel(sales: Sale[], month: string, modelNames: Ma
     if (inMonth) { monthOrders.add(s.id); if (est) estimated += 1; }
     for (const slot of orderedSlots(s)) {
       const k = key(slot.code);
-      const row = rows.get(k) ?? { model_code: slot.code.trim(), model_name: modelNames.get(k) ?? '', qty: 0, order_count: 0, all_time_qty: 0, colors: [], orders: new Set<number>(), colorMap: new Map<string, number>() };
+      const row = rows.get(k) ?? { model_code: slot.code.trim(), model_name: modelNames.get(k) ?? '', qty: 0, order_count: 0, all_time_qty: 0, returned_qty: 0, colors: [], orders: new Set<number>(), colorMap: new Map<string, number>() };
       row.all_time_qty += slot.qty;
       if (inMonth) {
         row.qty += slot.qty;
@@ -65,17 +70,33 @@ export function monthlySalesByModel(sales: Sale[], month: string, modelNames: Ma
     }
   }
 
+  // Returns come off the pieces sold: all of them off the all-time count, the month's (by return date) off the month.
+  const [y, mm] = month.split('-').map(Number);
+  const monthEnd = `${month}-${String(new Date(Date.UTC(y, mm, 0)).getUTCDate()).padStart(2, '0')}`;
+  const inMonthRet = returnedPieces(returns_, `${month}-01`, monthEnd);
+  for (const [k, e] of returnedPieces(returns_)) {
+    const row = rows.get(k) ?? { model_code: k, model_name: modelNames.get(k) ?? '', qty: 0, order_count: 0, all_time_qty: 0, returned_qty: 0, colors: [], orders: new Set<number>(), colorMap: new Map<string, number>() };
+    row.all_time_qty -= e.qty;
+    const m = inMonthRet.get(k);
+    if (m) {
+      row.qty -= m.qty; row.returned_qty += m.qty;
+      for (const [c, q] of m.colors) row.colorMap.set(c, (row.colorMap.get(c) ?? 0) - q);
+    }
+    rows.set(k, row);
+  }
+
   const out: ModelSalesRow[] = [...rows.values()]
-    .filter(r => r.qty > 0)
+    .filter(r => r.qty !== 0 || r.returned_qty > 0)
     .map(({ orders, colorMap, ...r }) => ({
       ...r, order_count: orders.size,
-      colors: [...colorMap.entries()].map(([color, qty]) => ({ color, qty })).sort((a, b) => b.qty - a.qty),
+      colors: [...colorMap.entries()].filter(([, qty]) => qty !== 0).map(([color, qty]) => ({ color, qty })).sort((a, b) => b.qty - a.qty),
     }))
     .sort((a, b) => b.qty - a.qty || a.model_code.localeCompare(b.model_code));
 
   return {
     month, rows: out,
     total_qty: out.reduce((n, r) => n + r.qty, 0),
+    total_returned: out.reduce((n, r) => n + r.returned_qty, 0),
     order_count: monthOrders.size,
     estimated_orders: estimated,
     available_months: [...months].sort().reverse(),

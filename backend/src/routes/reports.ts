@@ -8,6 +8,7 @@ import { holdsCollectedCash, leavesStock, outsideSlots, valueStockRow } from '..
 import { FuzzyKeyIndex } from '../utils/textMatch';
 import { computeFabricPositions } from '../services/fabricPositions';
 import { getSeasonId, seasonWhere } from '../services/seasonContext';
+import { orderKey, returnValueByOrder, returnedPieces } from '../services/salesReturns';
 
 const router = Router();
 router.use(authenticate);
@@ -107,12 +108,14 @@ router.get('/', async (req: Request, res: Response) => {
 
     const salesInRange = sales.filter(s => inRange(sd(s)));
 
+    const returnedByOrder = returnValueByOrder(sales, returns_);
+    const retValue = (s: { order_number: string }) => returnedByOrder.get(orderKey(s.order_number))?.value ?? 0;
     const marketerMap: Record<string, { count: number; value: number; remaining: number }> = {};
     salesInRange.forEach(s => {
       const m = s.marketer || 'غير محدد';
       if (!marketerMap[m]) marketerMap[m] = { count: 0, value: 0, remaining: 0 };
       marketerMap[m].count++;
-      marketerMap[m].value     += s.invoice_value;
+      marketerMap[m].value     += s.invoice_value - retValue(s);
       marketerMap[m].remaining += s.remaining;
     });
     const byMarketer  = Object.entries(marketerMap).map(([marketer, d]) => ({ marketer, ...d })).sort((a, b) => b.value - a.value);
@@ -124,6 +127,10 @@ router.get('/', async (req: Request, res: Response) => {
         if (c && q > 0) modelQtyMap[c] = (modelQtyMap[c] || 0) + q;
       });
     });
+    for (const [k, e] of returnedPieces(returns_, fromDate, toDate)) {
+      const code = Object.keys(modelQtyMap).find(c => c.trim().toLowerCase() === k) ?? k;
+      modelQtyMap[code] = (modelQtyMap[code] || 0) - e.qty;
+    }
     const topModel = Object.entries(modelQtyMap).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
 
     const modelIndexAll = new FuzzyKeyIndex(['model', 'color']); // [model_code, color]
@@ -173,7 +180,7 @@ router.get('/', async (req: Request, res: Response) => {
     salesInRange.forEach(s => {
       const c = s.client || 'غير محدد';
       if (!clientMap[c]) clientMap[c] = { value: 0, remaining: 0 };
-      clientMap[c].value     += s.invoice_value;
+      clientMap[c].value     += s.invoice_value - retValue(s);
       clientMap[c].remaining += s.remaining;
     });
     const topClients      = Object.entries(clientMap).map(([client, d]) => ({ client, ...d })).sort((a, b) => b.value - a.value).slice(0, 15);

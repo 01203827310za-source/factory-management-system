@@ -46,7 +46,7 @@ export default function MonthlyModelSales() {
       <div className="px-4 sm:px-6 py-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2"><Shirt size={20} className="text-blue-600" /> المبيعات الشهرية حسب الموديل</h2>
-          <p className="text-xs text-gray-500 mt-0.5">القطع من أوردرات حالتها الحالية «تم الصرف» فقط، بشهر تسجيل الصرف — {month && /^\d{4}-\d{2}$/.test(month) ? monthLabel(month) : ''}</p>
+          <p className="text-xs text-gray-500 mt-0.5">القطع من أوردرات حالتها الحالية «تم الصرف» فقط، بشهر تسجيل الصرف، ناقص المرتجع بشهر رجوعه — {month && /^\d{4}-\d{2}$/.test(month) ? monthLabel(month) : ''}</p>
         </div>
         <div className="flex items-center gap-2">
           <input type="month" className="border rounded-lg px-3 py-1.5 text-sm" value={month} max="2100-12" min="2000-01" onChange={e => setMonth(e.target.value)} aria-label="الشهر" />
@@ -69,8 +69,9 @@ export default function MonthlyModelSales() {
                   </th>
                   <th className="text-right px-4 py-3 font-semibold">اسم الموديل</th>
                   <th className="text-center px-4 py-3 font-semibold">
-                    <button type="button" className="inline-flex items-center gap-1" onClick={() => toggleSort('qty')}>القطع المباعة <ArrowUpDown size={12} /></button>
+                    <button type="button" className="inline-flex items-center gap-1" onClick={() => toggleSort('qty')}>القطع المباعة (صافي) <ArrowUpDown size={12} /></button>
                   </th>
+                  <th className="text-center px-4 py-3 font-semibold text-red-600">مرتجع</th>
                   <th className="text-center px-4 py-3 font-semibold">الأوردرات</th>
                   <th className="text-center px-4 py-3 font-semibold text-gray-400">كل الشهور</th>
                 </tr>
@@ -84,12 +85,13 @@ export default function MonthlyModelSales() {
                       </td>
                       <td className="px-4 py-3 text-gray-600">{r.model_name || '—'}</td>
                       <td className="px-4 py-3 text-center font-bold text-blue-700">{fmt(r.qty)}</td>
+                      <td className="px-4 py-3 text-center text-red-600">{r.returned_qty ? `−${fmt(r.returned_qty)}` : '—'}</td>
                       <td className="px-4 py-3 text-center text-gray-500">{fmt(r.order_count)}</td>
                       <td className="px-4 py-3 text-center text-gray-400">{fmt(r.all_time_qty)}</td>
                     </tr>
                     {open === r.model_code && (
                       <tr className="bg-gray-50/70">
-                        <td colSpan={5} className="px-6 py-2 text-xs text-gray-600">
+                        <td colSpan={6} className="px-6 py-2 text-xs text-gray-600">
                           {r.colors.map(c => <span key={c.color} className="inline-block ml-4">{c.color || 'بدون لون'}: <strong>{fmt(c.qty)}</strong></span>)}
                         </td>
                       </tr>
@@ -101,6 +103,7 @@ export default function MonthlyModelSales() {
                 <tr className="border-t-2 border-gray-200 bg-gray-50 font-bold">
                   <td className="px-4 py-3" colSpan={2}>الإجمالي</td>
                   <td className="px-4 py-3 text-center text-blue-800">{fmt(data.total_qty)}</td>
+                  <td className="px-4 py-3 text-center text-red-600">{data.total_returned ? `−${fmt(data.total_returned)}` : '—'}</td>
                   <td className="px-4 py-3 text-center text-gray-500">{fmt(data.order_count)}</td>
                   <td className="px-4 py-3 text-center text-gray-400">{fmt(data.rows.reduce((n, r) => n + r.all_time_qty, 0))}</td>
                 </tr>

@@ -1,5 +1,6 @@
 import { runAll } from './harness';
 import './ledgers.test';
+import './salesReturns.test';
 import './accounting.test';
 import './receivables.test';
 import './dashboard.test';
