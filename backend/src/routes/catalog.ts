@@ -126,7 +126,7 @@ designsRouter.post('/', async (req: Request, res: Response) => {
   if (!isJpeg && !isPng && !isWebp) return res.status(400).json({ message: 'الصورة لازم تكون JPG أو PNG' });
   const model_code = String(req.body?.model_code ?? '').trim();
   const settings = await loadSettings();
-  if (!settings.printable.includes(model_code)) return res.status(400).json({ message: 'اختار القطعة اللي في الصورة (هودي / راوند / جاكيت)' });
+  if (!settings.printable.includes(model_code)) return res.status(400).json({ message: 'اختار القطعة اللي في الصورة (هودي / راوند / جاكيت / بربري)' });
   const color = String(req.body?.color ?? '').trim().slice(0, 40);
   if (!color) return res.status(400).json({ message: 'اختار لون القطعة اللي في الصورة' });
   try {

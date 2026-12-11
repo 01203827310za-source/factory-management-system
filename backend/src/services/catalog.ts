@@ -16,8 +16,8 @@ export interface CatalogSettings {
 }
 export const DEFAULT_SETTINGS: CatalogSettings = {
   whatsapp: '01055521381',
-  prices: { '1001': 490, '1002': 410, '1003': 520 },
-  printable: ['1001', '1002', '1003'],
+  prices: { '1001': 490, '1002': 410, '1003': 520, '1006': 385 },
+  printable: ['1001', '1002', '1003', '1006'],   // pieces a catalog photo can be: plain ones printed on order, and the ready Burberry
   ready: [],                                // no "ready to ship" section — the catalog is the photos only
   hide_after_days: 14,
 };
@@ -26,7 +26,7 @@ export function mergeSettings(raw: unknown): CatalogSettings {
   return {
     whatsapp: typeof r.whatsapp === 'string' ? r.whatsapp : DEFAULT_SETTINGS.whatsapp,
     prices: { ...DEFAULT_SETTINGS.prices, ...(r.prices ?? {}) },
-    printable: Array.isArray(r.printable) ? r.printable.map(String) : DEFAULT_SETTINGS.printable,
+    printable: DEFAULT_SETTINGS.printable,       // not editable from the page — set in code
     ready: Array.isArray(r.ready) ? r.ready.map(String) : DEFAULT_SETTINGS.ready,
     hide_after_days: Number.isFinite(Number(r.hide_after_days)) && Number(r.hide_after_days) >= 3 ? Number(r.hide_after_days) : DEFAULT_SETTINGS.hide_after_days,
   };

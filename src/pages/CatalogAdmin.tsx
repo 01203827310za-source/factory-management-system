@@ -7,9 +7,9 @@ import { useAuth } from '../contexts/AuthContext';
 const API = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 const ORIGIN = API.replace(/\/api\/?$/, '');
 const fmt = (n: number) => n.toLocaleString('ar-EG');
-const PIECES: { code: string; name: string }[] = [{ code: '1001', name: 'هودي' }, { code: '1002', name: 'راوند' }, { code: '1003', name: 'جاكيت' }];
+const PIECES: { code: string; name: string }[] = [{ code: '1001', name: 'هودي' }, { code: '1002', name: 'راوند' }, { code: '1003', name: 'جاكيت' }, { code: '1006', name: 'بربري جاهز' }];
 const PRICE_LABELS: Record<string, string> = {
-  '1001': 'هودي مطبوع', '1002': 'راوند مطبوع', '1003': 'جاكيت مطبوع',
+  '1001': 'هودي مطبوع', '1002': 'راوند مطبوع', '1003': 'جاكيت مطبوع', '1006': 'بربري جاهز',
 };
 
 /** Shrinks a photo to ≤1080px JPEG so the catalog loads fast on a phone. */
@@ -105,7 +105,7 @@ export default function CatalogAdmin() {
         <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-2">
           <p className="font-bold text-gray-800 text-sm">ارفع تصميمات جديدة</p>
           <p className="text-xs text-gray-500">صورة القطعة عليها الطباعة. اختار القطعة ولونها، وبعدين الصور (ممكن كذا صورة بنفس اللون مرة واحدة) — كل صورة بتاخد رقم لوحدها (T-101، T-102…) وبتتباع بلونها بس. اكتب الرقم ده في الأوردر لما حد يطلبه.</p>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {PIECES.map(p => (
               <button key={p.code} type="button" onClick={() => { setPiece(p.code); setColor(''); }}
                 className={`px-4 py-1.5 rounded-lg border text-sm ${piece === p.code ? 'bg-[#1e3a5f] text-white border-[#1e3a5f]' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}>{p.name}</button>

@@ -52,3 +52,9 @@ test('catalog: a photo sells in its own colour only, while that colour is in sto
   assert.equal(designOffer({ model_code: '1002', color: 'شانيه' }, models), null);
   assert.equal(mergeSettings({}).whatsapp, '01055521381');
 });
+
+test('catalog: the ready Burberry is a catalog piece at 385; the piece list is fixed in code', () => {
+  const s = mergeSettings({ printable: ['1001'] });
+  assert.deepEqual(s.printable, ['1001', '1002', '1003', '1006']);
+  assert.equal(s.prices['1006'], 385);
+});
