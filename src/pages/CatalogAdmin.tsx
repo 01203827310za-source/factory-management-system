@@ -12,6 +12,8 @@ const PRICE_LABELS: Record<string, string> = {
   '1001': 'هودي مطبوع', '1002': 'راوند مطبوع', '1003': 'جاكيت مطبوع', '1006': 'بربري جاهز',
 };
 
+const PLAIN_LABELS: Record<string, string> = { '1001': 'هودي سادة', '1002': 'راوند سادة', '1003': 'جاكيت سادة', '1005': 'بنطلون سادة', '1004': 'ترنج سادة' };
+
 /** Shrinks a photo to ≤1080px JPEG so the catalog loads fast on a phone. */
 async function compress(file: File): Promise<string> {
   const url = URL.createObjectURL(file);
@@ -32,6 +34,7 @@ export default function CatalogAdmin() {
   const [settings, setSettings] = useState<CatalogSettings | null>(null);
   const [whatsapp, setWhatsapp] = useState('');
   const [prices, setPrices] = useState<Record<string, string>>({});
+  const [plainPrices, setPlainPrices] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(0);
   const [piece, setPiece] = useState('1001');
@@ -46,6 +49,7 @@ export default function CatalogAdmin() {
       const r = await designsApi.list();
       setDesigns(r.designs); setPieces(r.pieces ?? []); setSettings(r.settings); setWhatsapp(r.settings.whatsapp);
       setPrices(Object.fromEntries(Object.entries(r.settings.prices).map(([k, v]) => [k, String(v)])));
+      setPlainPrices(Object.fromEntries(Object.entries(r.settings.plain_prices ?? {}).map(([k, v]) => [k, String(v)])));
     } catch (e: unknown) { toast('error', e instanceof Error ? e.message : 'خطأ في التحميل'); }
     finally { setLoading(false); }
   };
@@ -66,7 +70,7 @@ export default function CatalogAdmin() {
 
   const saveSettings = async () => {
     try {
-      await designsApi.saveSettings({ whatsapp, prices: Object.fromEntries(Object.entries(prices).map(([k, v]) => [k, Number(v) || 0])) });
+      await designsApi.saveSettings({ whatsapp, prices: Object.fromEntries(Object.entries(prices).map(([k, v]) => [k, Number(v) || 0])), plain_prices: Object.fromEntries(Object.entries(plainPrices).map(([k, v]) => [k, Number(v) || 0])) });
       toast('success', 'اتحفظت إعدادات الكتالوج'); load();
     } catch (e: unknown) { toast('error', e instanceof Error ? e.message : 'خطأ في الحفظ'); }
   };
@@ -167,6 +171,16 @@ export default function CatalogAdmin() {
               <label key={code} className="block">
                 <span className="text-xs text-gray-600">{PRICE_LABELS[code]} (القطعة)</span>
                 <input type="number" min="0" value={prices[code] ?? ''} onChange={e => setPrices(p => ({ ...p, [code]: e.target.value }))}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm" />
+              </label>
+            ))}
+          </div>
+          <p className="text-xs font-bold text-gray-700 pt-1">أسعار السادة (القطعة) — القطعة اللي سعرها فاضي أو صفر مش بتظهر في تبويب السادة</p>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            {Object.entries(PLAIN_LABELS).map(([code, label]) => (
+              <label key={code} className="block">
+                <span className="text-xs text-gray-600">{label}</span>
+                <input type="number" min="0" value={plainPrices[code] ?? ''} onChange={e => setPlainPrices(p => ({ ...p, [code]: e.target.value }))}
                   className="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm" />
               </label>
             ))}

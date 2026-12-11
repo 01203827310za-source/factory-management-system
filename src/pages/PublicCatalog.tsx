@@ -11,7 +11,7 @@ const fmt = (n: number) => n.toLocaleString('ar-EG');
 
 interface CModel { code: string; name: string; price: number; colors: { color: string; low: boolean }[]; }
 interface CDesign { code: string; title: string; model_code: string; color: string; low: boolean; popular: boolean; is_new: boolean; image: string; }
-interface Catalog { whatsapp: string; designs: CDesign[]; printable: CModel[]; ready: CModel[]; }
+interface Catalog { whatsapp: string; designs: CDesign[]; printable: CModel[]; ready: CModel[]; plain?: CModel[]; }
 interface Line { key: string; design: string | null; model: CModel; color: string; series: number; }
 
 function Stepper({ value, onChange }: { value: number; onChange: (v: number) => void }) {
@@ -88,6 +88,7 @@ export default function PublicCatalog() {
   const [error, setError] = useState('');
   const [picking, setPicking] = useState<{ design: CDesign | null; models: CModel[] } | null>(null);
   const [piece, setPiece] = useState('');
+  const [tab, setTab] = useState<'designs' | 'plain'>('designs');
   const [cart, setCart] = useState<Line[]>([]);
   const [showCart, setShowCart] = useState(false);
   const [name, setName] = useState('');
@@ -115,6 +116,10 @@ export default function PublicCatalog() {
   ].filter(Boolean).join('\n');
   const waHref = data?.whatsapp ? `https://wa.me/2${data.whatsapp}?text=${encodeURIComponent(message())}` : '';
 
+  const plain = data?.plain ?? [];
+  const showDesigns = !!data && data.designs.length > 0 && (tab === 'designs' || plain.length === 0);
+  const showPlain = plain.length > 0 && (tab === 'plain' || !data || data.designs.length === 0);
+
   if (error) return <div dir="rtl" className="min-h-screen flex items-center justify-center p-6 text-gray-500">{error}</div>;
   if (!data) return <div dir="rtl" className="min-h-screen flex items-center justify-center text-gray-400">جاري التحميل...</div>;
 
@@ -127,10 +132,17 @@ export default function PublicCatalog() {
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 py-5 space-y-8">
-        {data.designs.length > 0 && (
+      <main className="max-w-5xl mx-auto px-4 py-5 space-y-6">
+        {(plain.length > 0 && data.designs.length > 0) && (
+          <div className="grid grid-cols-2 gap-2 bg-white border border-gray-200 rounded-2xl p-1.5 sticky top-2 z-30 shadow-sm">
+            {([['designs', 'الموديلات'], ['plain', 'السادة']] as const).map(([k, label]) => (
+              <button key={k} onClick={() => setTab(k)}
+                className={`py-2.5 rounded-xl font-bold ${tab === k ? 'bg-[#1e3a5f] text-white' : 'text-gray-600'}`}>{label}</button>
+            ))}
+          </div>
+        )}
+        {showDesigns && (
           <section>
-            <h2 className="text-lg font-bold text-gray-800 mb-2">🎨 الموديلات المطبوعة</h2>
             <div className="flex flex-wrap gap-2 mb-3">
               {[{ code: '', name: 'الكل', price: 0 }, ...data.printable.filter(m => data.designs.some(d => d.model_code === m.code))].map(m => (
                 <button key={m.code} onClick={() => setPiece(m.code)}
@@ -167,7 +179,24 @@ export default function PublicCatalog() {
           </section>
         )}
 
-        {data.designs.length === 0 && <p className="text-center text-gray-400 py-16">الكتالوج بيتجهز — ارجع كمان شوية</p>}
+        {showPlain && (
+          <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {plain.map(m => (
+              <button key={m.code} onClick={() => setPicking({ design: null, models: [m] })} className="text-right bg-white rounded-xl border border-gray-200 p-4 hover:shadow-md transition">
+                <div className="flex items-start justify-between gap-3">
+                  <span className="font-bold text-gray-800 text-lg">{m.name}</span>
+                  <span className="font-bold text-[#1e3a5f] whitespace-nowrap">{fmt(m.price)} ج <span className="text-xs text-gray-400 font-normal">القطعة</span></span>
+                </div>
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {m.colors.map(c => <span key={c.color} className="text-xs border border-gray-300 rounded-full px-2.5 py-1 text-gray-700">{c.color}{c.low ? ' • آخر قطع' : ''}</span>)}
+                </div>
+                <div className="mt-3 text-left"><span className="text-xs text-white bg-[#1e3a5f] rounded-lg px-4 py-1.5">اطلب</span></div>
+              </button>
+            ))}
+          </section>
+        )}
+
+        {data.designs.length === 0 && plain.length === 0 && <p className="text-center text-gray-400 py-16">الكتالوج بيتجهز — ارجع كمان شوية</p>}
       </main>
 
       {picking && <Picker models={picking.models} design={picking.design} onAdd={add} onClose={() => setPicking(null)} />}

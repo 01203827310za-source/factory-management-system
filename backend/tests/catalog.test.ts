@@ -1,5 +1,5 @@
 import { test, assert } from './harness';
-import { parseDesignCodes, nextDesignCode, designStats, designViews, catalogModels, mergeSettings, designOffer } from '../src/services/catalog';
+import { parseDesignCodes, nextDesignCode, designStats, designViews, catalogModels, mergeSettings, designOffer, stockFlips } from '../src/services/catalog';
 import { permissionForRequest } from '../src/services/rbacService';
 
 test('catalog: design codes from free text', () => {
@@ -57,4 +57,18 @@ test('catalog: the ready Burberry is a catalog piece at 385; the piece list is f
   const s = mergeSettings({ printable: ['1001'] });
   assert.deepEqual(s.printable, ['1001', '1002', '1003', '1006']);
   assert.equal(s.prices['1006'], 385);
+});
+
+test('catalog: a photo whose colour comes back is relisted; plain prices default for pants and trench only', () => {
+  const models = catalogModels(['1001'], [{ code: '1001', name: 'هودي', color: 'اسود', available: 5 }, { code: '1001', name: 'هودي', color: 'لبني', available: 0 }], mergeSettings({}).prices);
+  const flips = stockFlips([
+    { id: 1, model_code: '1001', color: 'اسود', out_of_stock: true },   // back in stock → relist
+    { id: 2, model_code: '1001', color: 'لبني', out_of_stock: false },  // ran out → mark out
+    { id: 3, model_code: '1001', color: 'اسود', out_of_stock: false },  // unchanged
+  ], models);
+  assert.deepEqual(flips, [{ id: 1, out_of_stock: false, relist: true }, { id: 2, out_of_stock: true, relist: false }]);
+  const v = designViews([{ id: 1, code: 'T-101', title: '', model_code: '1001', active: true, created_at: '2026-10-01T10:00:00Z', listed_at: '2026-12-10T10:00:00Z' }], new Map(), '2026-12-11', 14);
+  assert.equal(v[0].shown, true);
+  const s = mergeSettings({ plain_prices: { '1001': 400 } });
+  assert.equal(s.plain_prices['1001'], 400); assert.equal(s.plain_prices['1005'], 370);
 });

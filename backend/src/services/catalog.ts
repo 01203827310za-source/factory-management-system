@@ -12,6 +12,8 @@ export interface CatalogSettings {
   prices: Record<string, number>;           // per piece, by model code
   printable: string[];                      // plain pieces a design is printed on
   ready: string[];                          // sold as they are (pre-printed / plain)
+  plain: string[];                          // the «سادة» tab: plain pieces, colours from stock
+  plain_prices: Record<string, number>;     // per piece; a plain piece with no price is not shown
   hide_after_days: number;
 }
 export const DEFAULT_SETTINGS: CatalogSettings = {
@@ -19,6 +21,8 @@ export const DEFAULT_SETTINGS: CatalogSettings = {
   prices: { '1001': 490, '1002': 410, '1003': 520, '1006': 385 },
   printable: ['1001', '1002', '1003', '1006'],   // pieces a catalog photo can be: plain ones printed on order, and the ready Burberry
   ready: [],                                // no "ready to ship" section — the catalog is the photos only
+  plain: ['1001', '1002', '1003', '1005', '1004'],
+  plain_prices: { '1005': 370, '1004': 750 },
   hide_after_days: 14,
 };
 export function mergeSettings(raw: unknown): CatalogSettings {
@@ -28,6 +32,8 @@ export function mergeSettings(raw: unknown): CatalogSettings {
     prices: { ...DEFAULT_SETTINGS.prices, ...(r.prices ?? {}) },
     printable: DEFAULT_SETTINGS.printable,       // not editable from the page — set in code
     ready: Array.isArray(r.ready) ? r.ready.map(String) : DEFAULT_SETTINGS.ready,
+    plain: DEFAULT_SETTINGS.plain,
+    plain_prices: { ...DEFAULT_SETTINGS.plain_prices, ...(r.plain_prices ?? {}) },
     hide_after_days: Number.isFinite(Number(r.hide_after_days)) && Number(r.hide_after_days) >= 3 ? Number(r.hide_after_days) : DEFAULT_SETTINGS.hide_after_days,
   };
 }
@@ -66,12 +72,12 @@ export function designStats(sales: SaleRow[], today: string, days: number): Map<
   return out;
 }
 
-export interface DesignRow { id: number; code: string; title: string; model_code: string; color?: string; active: boolean; created_at: Date | string; }
+export interface DesignRow { id: number; code: string; title: string; model_code: string; color?: string; active: boolean; created_at: Date | string; listed_at?: Date | string | null; }
 export interface DesignView extends DesignRow, DesignStat { age_days: number; shown: boolean; hidden_reason: '' | 'manual' | 'no_orders'; popular: boolean; }
 export function designViews(designs: DesignRow[], stats: Map<string, DesignStat>, today: string, hideAfter: number): DesignView[] {
   const views = designs.map(d => {
     const st = stats.get(d.code) ?? { orders_recent: 0, orders_total: 0, last_order: null };
-    const age = Math.max(0, daysBetween(cairoYmd(d.created_at), today));
+    const age = Math.max(0, daysBetween(cairoYmd(d.listed_at ?? d.created_at), today));   // counted from when it was last (re)listed
     const stale = age >= hideAfter && st.orders_recent === 0;
     const hidden_reason: DesignView['hidden_reason'] = !d.active ? 'manual' : stale ? 'no_orders' : '';
     return { ...d, ...st, age_days: age, shown: hidden_reason === '', hidden_reason, popular: false };
@@ -97,4 +103,14 @@ export function designOffer(d: { model_code: string; color?: string }, models: C
   const m = models.find(x => x.code === d.model_code);
   if (!m || !d.color) return null;
   return m.colors.find(c => colorKey(c.color) === colorKey(d.color!)) ?? null;
+}
+
+/** Photos whose stock state flipped: out → back in gets a fresh listed_at (so it isn't hidden for old no-orders days). */
+export function stockFlips(designs: { id: number; model_code: string; color?: string; out_of_stock?: boolean }[], models: CatalogModel[]) {
+  const out: { id: number; out_of_stock: boolean; relist: boolean }[] = [];
+  for (const d of designs) {
+    const isOut = !designOffer(d, models);
+    if (isOut !== !!d.out_of_stock) out.push({ id: d.id, out_of_stock: isOut, relist: !isOut });
+  }
+  return out;
 }
