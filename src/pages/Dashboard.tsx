@@ -14,6 +14,7 @@ import {
 import ProfitByPeriod from '../components/ProfitByPeriod';
 import DashboardBreakdownModal, { type BreakdownKind } from '../components/DashboardBreakdownModal';
 import CharitySection from '../components/CharitySection';
+import NotificationsCard from '../components/NotificationsCard';
 import { statusLabel } from '../utils/orderStatus';
 import ReceivablesAuditModal from '../components/ReceivablesAuditModal';
 import CashReconciliationModal from '../components/CashReconciliationModal';
@@ -202,6 +203,8 @@ export default function Dashboard() {
           </button>
         </div>
       </div>
+
+      <NotificationsCard />
 
       {loading && (
         <div className="flex items-center justify-center h-32 text-gray-400">

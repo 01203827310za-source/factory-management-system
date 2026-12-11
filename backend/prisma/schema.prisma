@@ -856,3 +856,37 @@ model CustomerContact {
   @@index([sale_id])
   @@map("customer_contacts")
 }
+
+// Phone notifications (Web Push). A browser that allowed notifications is one subscription.
+model PushSubscription {
+  id         Int      @id @default(autoincrement())
+  user_id    Int
+  endpoint   String   @unique
+  p256dh     String
+  auth       String
+  user_agent String   @default("")
+  created_at DateTime @default(now())
+
+  @@map("push_subscriptions")
+}
+
+// Small key/value store for settings the server makes itself (e.g. the Web Push keys).
+model AppSetting {
+  key        String   @id
+  value      String
+  updated_at DateTime @updatedAt
+
+  @@map("app_settings")
+}
+
+// Which notification went out when — so a daily one is sent once and an alert is not repeated.
+model NotificationLog {
+  id      Int      @id @default(autoincrement())
+  kind    String   // daily | low_stock | test
+  key     String   // e.g. 2026-12-11, or the model+colour key
+  sent_at DateTime @default(now())
+  sent_to Int      @default(0)
+
+  @@index([kind, key])
+  @@map("notification_log")
+}

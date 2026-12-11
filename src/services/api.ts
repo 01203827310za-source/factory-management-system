@@ -1160,3 +1160,11 @@ export const customersApi = {
   addContact: (input: { phone: string; kind: 'reorder' | 'feedback'; sale_id?: number; status: string; note?: string }) =>
     post<{ id: number }>('/customers/contacts', input),
 };
+
+// ===== PHONE NOTIFICATIONS (Web Push) =====
+export const notificationsApi = {
+  publicKey: () => get<{ key: string; daily_hour: number }>('/notifications/public-key'),
+  subscribe: (sub: PushSubscriptionJSON) => post<{ ok: boolean }>('/notifications/subscribe', sub),
+  unsubscribe: (endpoint: string) => post<{ ok: boolean }>('/notifications/unsubscribe', { endpoint }),
+  test: () => post<{ sent: number }>('/notifications/test', {}),
+};

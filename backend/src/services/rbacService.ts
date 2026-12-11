@@ -149,6 +149,7 @@ const apiModuleBySegment: Record<string, string> = {
   sales: 'sales',
   // Customers are built from the orders: reading = sales.view, recording a follow-up = sales.create.
   customers: 'sales',
+  notifications: 'dashboard',
   expenses: 'expenses',
   // Charity payments ARE expenses (they create expenses_revenues rows), so they reuse its permissions.
   charity: 'expenses',
@@ -184,6 +185,7 @@ export function permissionForRequest(method: string, path: string): string | nul
 
   if (segment === 'sales' && rest[1]?.includes('reservation')) return 'sales.edit';
   if (segment === 'sales' && rest[1] === 'refunds') return 'sales.edit';
+  if (segment === 'notifications') return 'dashboard.view'; // turning one's own phone notifications on/off
   if (segment === 'cash-report') return method === 'GET' ? 'dashboard.view' : 'expenses.create';
   if (segment === 'sales' && rest[0] === 'ship-preview') return 'sales.view';   // read-only calculation
   if (segment === 'seasons' && rest[0] && rest[1] === 'activate') return 'seasons.activate';

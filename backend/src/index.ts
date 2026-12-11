@@ -21,6 +21,8 @@ import seasonsRouter from './routes/seasons';
 import readExportRouter from './routes/readExport';
 import assistantWriteRouter from './routes/assistantWrite';
 import customersRouter from './routes/customers';
+import notificationsRouter from './routes/notifications';
+import { startNotificationScheduler } from './services/notificationScheduler';
 import { authenticate, requireRoutePermission } from './middleware/auth';
 import { syncDefaultRbac } from './services/rbacService';
 import {
@@ -66,6 +68,7 @@ app.use('/api/seasons', seasonsRouter);
 app.use('/api/users', usersRouter);
 app.use('/api/sales', salesRouter);
 app.use('/api/customers', customersRouter);
+app.use('/api/notifications', notificationsRouter);
 app.use('/api/expenses', expensesRouter);
 app.use('/api/ready-stock', readyStockRouter);
 app.use('/api/ready-stock', readyStockAdjustRouter);
@@ -106,6 +109,7 @@ app.use((err: Error, _req: express.Request, res: express.Response, _next: expres
 // ===== Start =====
 syncDefaultRbac().then(() => app.listen(PORT, () => {
   console.log(`\n🚀 Server running on http://localhost:${PORT}`);
+  startNotificationScheduler();
   console.log(`📚 Environment: ${process.env.NODE_ENV || 'development'}`);
   console.log(`🗄️  Database: ${process.env.DATABASE_URL?.split('@')[1] || 'configured'}`);
   console.log(`🤖 AI Provider: Groq`);
