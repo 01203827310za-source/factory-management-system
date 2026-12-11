@@ -19,7 +19,7 @@ const qty = (l: Pick<Line, 'series' | 'fixed'>) => l.fixed ?? l.series * SERIES;
 const piecesLabel = (n: number) => (n === 1 ? 'قطعة واحدة' : n === 2 ? 'قطعتين' : `${fmt(n)} قطع`);
 
 const SWATCH: Record<string, string> = {
-  'اسود': '#1c1c1c', 'ابيض': '#f4f4ef', 'شانيه': '#c9b28f', 'بيرجاندي': '#6b1f2e', 'بني': '#6b4a32', 'لبني': '#a9c9e6',
+  'اسود': '#1c1c1c', 'ابيض': '#f4f4ef', 'شانيه': '#a8a8a8', 'بيرجاندي': '#6b1f2e', 'بني': '#6b4a32', 'لبني': '#a9c9e6',
   'كحلي': '#1f2a44', 'رمادي': '#9a9a9a', 'زيتي': '#5a5a32', 'بيج': '#d8c7a8', 'منت': '#b8e0d2', 'موف': '#9b7bb0',
 };
 const swatchOf = (c: string) => SWATCH[c.replace(/[ىي]/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, '')] ?? '#e5e7eb';
