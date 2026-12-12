@@ -61,7 +61,7 @@ function DesignCard({ designs, model, onOrder }: { designs: CDesign[]; model: CM
       )}
       <div className="px-4 py-3">
         <div className="flex items-start justify-between gap-3">
-          <span className="font-bold text-gray-800">{model.name} {d.color}</span>
+          <span className="font-bold text-gray-800">{model.name}</span>
           <span className="font-bold text-[#1e3a5f] whitespace-nowrap">{fmt(d.price ?? model.price)} ج</span>
         </div>
         {d.low && <p className="text-xs text-amber-600 mt-0.5">{d.pieces ? `${piecesLabel(d.pieces)} بس من اللون ده` : 'آخر قطع'}</p>}
