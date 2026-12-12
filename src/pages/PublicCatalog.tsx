@@ -11,7 +11,7 @@ const fmt = (n: number) => n.toLocaleString('ar-EG');
 
 interface CColor { color: string; low: boolean; pieces?: number; image?: string; }
 interface CModel { code: string; name: string; price: number; colors: CColor[]; }
-interface CDesign { code: string; title: string; model_code: string; color: string; low: boolean; pieces?: number; popular: boolean; is_new: boolean; image: string; group?: string; }
+interface CDesign { code: string; title: string; model_code: string; color: string; low: boolean; pieces?: number; popular: boolean; is_new: boolean; image: string; group?: string; price?: number; }
 interface Catalog { whatsapp: string; designs: CDesign[]; printable: CModel[]; ready: CModel[]; plain?: CModel[]; }
 // fixed = the last pieces of a colour (under a series): the order is for exactly those, not a full series
 interface Line { key: string; design: string | null; model: CModel; color: string; series: number; fixed?: number; }
@@ -60,7 +60,7 @@ function DesignCard({ designs, model, onOrder }: { designs: CDesign[]; model: CM
       <div className="px-4 py-3">
         <div className="flex items-start justify-between gap-3">
           <span className="font-bold text-gray-800">{model.name} {d.color}</span>
-          <span className="font-bold text-[#1e3a5f] whitespace-nowrap">{fmt(model.price)} ج</span>
+          <span className="font-bold text-[#1e3a5f] whitespace-nowrap">{fmt(d.price ?? model.price)} ج</span>
         </div>
         {d.low && <p className="text-xs text-amber-600 mt-0.5">{d.pieces ? `${piecesLabel(d.pieces)} بس من اللون ده` : 'آخر قطع'}</p>}
         <div className="flex items-center justify-between mt-1">
@@ -232,7 +232,7 @@ export default function PublicCatalog() {
               {groupDesigns(data.designs.filter(d => !piece || d.model_code === piece)).map(g => {
                 const model = data.printable.find(m => m.code === g[0].model_code);
                 if (!model) return null;
-                return <DesignCard key={g[0].group ?? g[0].code} designs={g} model={model} onOrder={d => setPicking({ design: d, models: [model] })} />;
+                return <DesignCard key={g[0].group ?? g[0].code} designs={g} model={model} onOrder={d => setPicking({ design: d, models: [{ ...model, price: d.price ?? model.price }] })} />;
               })}
             </div>
           </section>

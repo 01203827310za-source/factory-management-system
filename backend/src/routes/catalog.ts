@@ -52,7 +52,7 @@ async function stockColors(seasonId: number) {
 }
 
 async function views(sales: { designs: string; order_status: string; created_at: Date }[], settings: CatalogSettings, inStock: CatalogModel[]) {
-  let designs = await prisma.design.findMany({ where: { plain: false }, select: { id: true, code: true, title: true, model_code: true, color: true, active: true, created_at: true, listed_at: true, out_of_stock: true, grp: true } });
+  let designs = await prisma.design.findMany({ where: { plain: false }, select: { id: true, code: true, title: true, model_code: true, color: true, active: true, created_at: true, listed_at: true, out_of_stock: true, grp: true, price: true } });
   // A colour that ran out and came back: the photo shows again on its own, listed afresh.
   const flips = stockFlips(designs, inStock);
   if (flips.length) {
@@ -85,7 +85,7 @@ publicCatalogRouter.get('/', async (_req, res) => {
     res.setHeader('Cache-Control', 'public, max-age=60');
     res.json({
       whatsapp: settings.whatsapp,
-      designs: shown.map(({ v: d, offer }) => ({ code: d.code, title: d.title, model_code: d.model_code, color: offer!.color, low: offer!.low, pieces: offer!.pieces, popular: d.popular, is_new: d.age_days < 3, image: imageUrl(d.code, versions.get(d.code)), group: (d as { grp?: string }).grp || d.code })),
+      designs: shown.map(({ v: d, offer }) => ({ code: d.code, title: d.title, model_code: d.model_code, color: offer!.color, low: offer!.low, pieces: offer!.pieces, popular: d.popular, is_new: d.age_days < 3, image: imageUrl(d.code, versions.get(d.code)), group: (d as { grp?: string }).grp || d.code, price: (d as { price?: number | null }).price ?? undefined })),
       printable,
       ready: catalogModels(settings.ready, stock, settings.prices),
       plain: withPlainPhotos(catalogModels(settings.plain, stock, settings.plain_prices), photos, c => imageUrl(c, versions.get(c)))
@@ -172,7 +172,7 @@ designsRouter.post('/', async (req: Request, res: Response) => {
     const codes = (await prisma.design.findMany({ select: { code: true } })).map(d => d.code);
     const code = plain ? nextPlainCode(codes) : nextDesignCode(codes);
     const d = await prisma.design.create({
-      data: { code, title: String(req.body?.title ?? '').slice(0, 120), model_code, color, plain, grp, image: buf, mime, created_by: req.user?.username ?? '' },
+      data: { code, title: String(req.body?.title ?? '').slice(0, 120), model_code, color, plain, grp, price: Number(req.body?.price) > 0 ? Math.round(Number(req.body.price)) : null, image: buf, mime, created_by: req.user?.username ?? '' },
       select: { id: true, code: true, title: true, model_code: true, color: true, plain: true },
     });
     logAudit({ user: req.user, module: 'Catalog', action: 'CREATE', record_id: d.id, after_data: d, description: d.plain ? `صورة سادة ${d.code}` : `تصميم جديد ${d.code}` });

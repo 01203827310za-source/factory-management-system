@@ -87,7 +87,7 @@ router.post('/design', async (req, res, next) => {
   try {
     const user = await assistantUser();
     if (!user) return res.status(409).json({ message: 'Assistant user is missing or inactive' });
-    const body = { image: String(req.body?.image ?? ''), model_code: String(req.body?.model_code ?? ''), color: String(req.body?.color ?? ''), title: String(req.body?.title ?? ''), plain: req.body?.plain === true, replace_code: String(req.body?.replace_code ?? ''), group: String(req.body?.group ?? '') };
+    const body = { image: String(req.body?.image ?? ''), model_code: String(req.body?.model_code ?? ''), color: String(req.body?.color ?? ''), title: String(req.body?.title ?? ''), plain: req.body?.plain === true, replace_code: String(req.body?.replace_code ?? ''), group: String(req.body?.group ?? ''), price: Number(req.body?.price) || undefined };
     const token = jwt.sign(
       { userId: user.id, username: user.username, role: user.role, permissions: await getEffectivePermissionKeys(user.id) },
       process.env.JWT_SECRET!,
