@@ -11,7 +11,7 @@ const fmt = (n: number) => n.toLocaleString('ar-EG');
 
 interface CColor { color: string; low: boolean; pieces?: number; image?: string; }
 interface CModel { code: string; name: string; price: number; colors: CColor[]; }
-interface CDesign { code: string; title: string; model_code: string; color: string; low: boolean; pieces?: number; popular: boolean; is_new: boolean; image: string; }
+interface CDesign { code: string; title: string; model_code: string; color: string; low: boolean; pieces?: number; popular: boolean; is_new: boolean; image: string; group?: string; }
 interface Catalog { whatsapp: string; designs: CDesign[]; printable: CModel[]; ready: CModel[]; plain?: CModel[]; }
 // fixed = the last pieces of a colour (under a series): the order is for exactly those, not a full series
 interface Line { key: string; design: string | null; model: CModel; color: string; series: number; fixed?: number; }
@@ -23,6 +23,51 @@ const SWATCH: Record<string, string> = {
   'كحلي': '#1f2a44', 'رمادي': '#9a9a9a', 'زيتي': '#5a5a32', 'بيج': '#d8c7a8', 'منت': '#b8e0d2', 'موف': '#9b7bb0',
 };
 const swatchOf = (c: string) => SWATCH[c.replace(/[ىي]/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, '')] ?? '#e5e7eb';
+
+/** Photos of one design in different colours (same group) become one card, in the order they came. */
+function groupDesigns(designs: CDesign[]): CDesign[][] {
+  const out = new Map<string, CDesign[]>();
+  for (const d of designs) { const k = d.group ?? d.code; out.set(k, [...(out.get(k) ?? []), d]); }
+  return [...out.values()];
+}
+
+/** One design: the chosen colour big, a small photo of every colour under it — tap one and it becomes the big one. */
+function DesignCard({ designs, model, onOrder }: { designs: CDesign[]; model: CModel; onOrder: (d: CDesign) => void }) {
+  const [i, setI] = useState(0);
+  const d = designs[Math.min(i, designs.length - 1)];
+  const popular = designs.some(x => x.popular), isNew = designs.some(x => x.is_new);
+  return (
+    <div className="text-right bg-white rounded-xl border border-gray-200 overflow-hidden">
+      <button type="button" onClick={() => onOrder(d)} className="relative block w-full aspect-[3/4] bg-gray-100">
+        <img src={`${ORIGIN}${d.image}`} alt={d.code} loading="lazy" className="w-full h-full object-cover" />
+        {popular && <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 text-[11px] bg-orange-500 text-white rounded-full px-2 py-0.5"><Flame size={11} /> الأكتر طلبًا</span>}
+        {!popular && isNew && <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 text-[11px] bg-emerald-600 text-white rounded-full px-2 py-0.5"><Sparkles size={11} /> جديد</span>}
+      </button>
+      {designs.length > 1 && (
+        <div className="flex gap-2 px-3 pt-3 overflow-x-auto">
+          {designs.map((x, j) => (
+            <button key={x.code} type="button" onClick={() => setI(j)} className="shrink-0 text-center">
+              <img src={`${ORIGIN}${x.image}`} alt={x.color} loading="lazy"
+                className={`w-16 h-20 object-cover rounded-lg border-2 ${j === i ? 'border-[#1e3a5f]' : 'border-gray-200'}`} />
+              <span className={`block text-xs mt-0.5 ${j === i ? 'font-bold text-[#1e3a5f]' : 'text-gray-600'}`}>{x.color}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="px-4 py-3">
+        <div className="flex items-start justify-between gap-3">
+          <span className="font-bold text-gray-800">{model.name} {d.color}</span>
+          <span className="font-bold text-[#1e3a5f] whitespace-nowrap">{fmt(model.price)} ج</span>
+        </div>
+        {d.low && <p className="text-xs text-amber-600 mt-0.5">{d.pieces ? `${piecesLabel(d.pieces)} بس من اللون ده` : 'آخر قطع'}</p>}
+        <div className="flex items-center justify-between mt-1">
+          <span className="text-xs text-gray-400">{d.code}</span>
+          <button type="button" onClick={() => onOrder(d)} className="text-xs text-white bg-[#1e3a5f] rounded-lg px-3 py-1">اطلب</button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /** A small photo of the plain piece in that colour (or a colour swatch until one is uploaded), with the name under it. */
 function ColorTile({ c, selected, onClick, size = 'md' }: { c: CColor; selected?: boolean; onClick?: () => void; size?: 'sm' | 'md' }) {
@@ -181,28 +226,10 @@ export default function PublicCatalog() {
               ))}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {data.designs.filter(d => !piece || d.model_code === piece).map(d => {
-                const model = data.printable.find(m => m.code === d.model_code);
+              {groupDesigns(data.designs.filter(d => !piece || d.model_code === piece)).map(g => {
+                const model = data.printable.find(m => m.code === g[0].model_code);
                 if (!model) return null;
-                return (
-                <button key={d.code} onClick={() => setPicking({ design: d, models: [model] })} className="text-right bg-white rounded-xl border border-gray-200 overflow-hidden hover:shadow-md transition">
-                  <div className="relative aspect-[3/4] bg-gray-100">
-                    <img src={`${ORIGIN}${d.image}`} alt={d.code} loading="lazy" className="w-full h-full object-cover" />
-                    {d.popular && <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 text-[11px] bg-orange-500 text-white rounded-full px-2 py-0.5"><Flame size={11} /> الأكتر طلبًا</span>}
-                    {!d.popular && d.is_new && <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 text-[11px] bg-emerald-600 text-white rounded-full px-2 py-0.5"><Sparkles size={11} /> جديد</span>}
-                  </div>
-                  <div className="px-4 py-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <span className="font-bold text-gray-800">{model.name} {d.color}</span>
-                      <span className="font-bold text-[#1e3a5f] whitespace-nowrap">{fmt(model.price)} ج</span>
-                    </div>
-                    <div className="flex items-center justify-between mt-1">
-                      <span className="text-xs text-gray-400">{d.code}</span>
-                      <span className="text-xs text-white bg-[#1e3a5f] rounded-lg px-3 py-1">اطلب</span>
-                    </div>
-                  </div>
-                </button>
-                );
+                return <DesignCard key={g[0].group ?? g[0].code} designs={g} model={model} onOrder={d => setPicking({ design: d, models: [model] })} />;
               })}
             </div>
           </section>

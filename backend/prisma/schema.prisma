@@ -924,6 +924,7 @@ model Design {
   listed_at    DateTime?               // last time it came (back) into the catalog — the no-orders clock counts from here
   out_of_stock Boolean  @default(false) // its colour is out now; it shows again on its own when the colour is back
   plain        Boolean  @default(false) // a photo of the plain piece in that colour (code S-…), not a design
+  grp          String   @default("")    // same design in another colour: the code of the group's first photo ('' = its own group)
   image_v      Int      @default(1)     // bumped when the photo is swapped (same code) — part of the image URL so browsers refetch
   image      Bytes
   mime       String   @default("image/jpeg")

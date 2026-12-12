@@ -52,7 +52,7 @@ async function stockColors(seasonId: number) {
 }
 
 async function views(sales: { designs: string; order_status: string; created_at: Date }[], settings: CatalogSettings, inStock: CatalogModel[]) {
-  let designs = await prisma.design.findMany({ where: { plain: false }, select: { id: true, code: true, title: true, model_code: true, color: true, active: true, created_at: true, listed_at: true, out_of_stock: true } });
+  let designs = await prisma.design.findMany({ where: { plain: false }, select: { id: true, code: true, title: true, model_code: true, color: true, active: true, created_at: true, listed_at: true, out_of_stock: true, grp: true } });
   // A colour that ran out and came back: the photo shows again on its own, listed afresh.
   const flips = stockFlips(designs, inStock);
   if (flips.length) {
@@ -85,7 +85,7 @@ publicCatalogRouter.get('/', async (_req, res) => {
     res.setHeader('Cache-Control', 'public, max-age=60');
     res.json({
       whatsapp: settings.whatsapp,
-      designs: shown.map(({ v: d, offer }) => ({ code: d.code, title: d.title, model_code: d.model_code, color: offer!.color, low: offer!.low, pieces: offer!.pieces, popular: d.popular, is_new: d.age_days < 3, image: imageUrl(d.code, versions.get(d.code)) })),
+      designs: shown.map(({ v: d, offer }) => ({ code: d.code, title: d.title, model_code: d.model_code, color: offer!.color, low: offer!.low, pieces: offer!.pieces, popular: d.popular, is_new: d.age_days < 3, image: imageUrl(d.code, versions.get(d.code)), group: (d as { grp?: string }).grp || d.code })),
       printable,
       ready: catalogModels(settings.ready, stock, settings.prices),
       plain: withPlainPhotos(catalogModels(settings.plain, stock, settings.plain_prices), photos, c => imageUrl(c, versions.get(c)))
@@ -159,11 +159,20 @@ designsRouter.post('/', async (req: Request, res: Response) => {
   if (plain ? !settings.plain.includes(model_code) : !settings.printable.includes(model_code)) return res.status(400).json({ message: 'اختار القطعة اللي في الصورة' });
   const color = String(req.body?.color ?? '').trim().slice(0, 40);
   if (!color) return res.status(400).json({ message: 'اختار لون القطعة اللي في الصورة' });
+  // Same design, another colour: join the group of an existing photo (its code, e.g. T-104).
+  let grp = '';
+  const joinCode = String(req.body?.group ?? '').trim();
+  if (joinCode && !plain) {
+    const g = await prisma.design.findUnique({ where: { code: joinCode }, select: { code: true, grp: true, model_code: true } });
+    if (!g) return res.status(404).json({ message: `مفيش تصميم بالرقم ${joinCode}` });
+    if (g.model_code !== model_code) return res.status(400).json({ message: 'التصميم ده على قطعة تانية' });
+    grp = g.grp || g.code;
+  }
   try {
     const codes = (await prisma.design.findMany({ select: { code: true } })).map(d => d.code);
     const code = plain ? nextPlainCode(codes) : nextDesignCode(codes);
     const d = await prisma.design.create({
-      data: { code, title: String(req.body?.title ?? '').slice(0, 120), model_code, color, plain, image: buf, mime, created_by: req.user?.username ?? '' },
+      data: { code, title: String(req.body?.title ?? '').slice(0, 120), model_code, color, plain, grp, image: buf, mime, created_by: req.user?.username ?? '' },
       select: { id: true, code: true, title: true, model_code: true, color: true, plain: true },
     });
     logAudit({ user: req.user, module: 'Catalog', action: 'CREATE', record_id: d.id, after_data: d, description: d.plain ? `صورة سادة ${d.code}` : `تصميم جديد ${d.code}` });

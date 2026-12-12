@@ -82,12 +82,12 @@ function requireWriteKey(req: Request, res: Response, next: NextFunction) {
 router.use(requireWriteKey);
 // The one non-GET op: a catalog photo is too big for a URL, so it is POSTed once (no propose/confirm — the photo is
 // the preview; it only ever ADDS a design, which can be hidden from the catalog page, never deleted).
-//   POST /api/assistant-write/design  { image: base64, model_code, color, title?, plain? }  or  { image, replace_code: 'T-102' } (swap the photo, same code)
+//   POST /api/assistant-write/design  { image: base64, model_code, color, title?, plain? }  or  { image, replace_code: 'T-102' } (swap the photo, same code);  group: 'T-104' = same design in another colour
 router.post('/design', async (req, res, next) => {
   try {
     const user = await assistantUser();
     if (!user) return res.status(409).json({ message: 'Assistant user is missing or inactive' });
-    const body = { image: String(req.body?.image ?? ''), model_code: String(req.body?.model_code ?? ''), color: String(req.body?.color ?? ''), title: String(req.body?.title ?? ''), plain: req.body?.plain === true, replace_code: String(req.body?.replace_code ?? '') };
+    const body = { image: String(req.body?.image ?? ''), model_code: String(req.body?.model_code ?? ''), color: String(req.body?.color ?? ''), title: String(req.body?.title ?? ''), plain: req.body?.plain === true, replace_code: String(req.body?.replace_code ?? ''), group: String(req.body?.group ?? '') };
     const token = jwt.sign(
       { userId: user.id, username: user.username, role: user.role, permissions: await getEffectivePermissionKeys(user.id) },
       process.env.JWT_SECRET!,
