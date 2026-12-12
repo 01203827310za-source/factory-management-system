@@ -133,7 +133,7 @@ function Picker({ models, design, onAdd, onClose }: { models: CModel[]; design: 
         )}
         {model && !design && (
           <div>
-            <p className="text-sm text-gray-600 mb-2">اللون</p>
+            <p className="text-base font-bold text-[#1e3a5f] mb-2">اختار اللون يا قائد 👇</p>
             <div className="flex flex-wrap gap-3">
               {model.colors.map(c => <ColorTile key={c.color} c={c} selected={color === c.color} onClick={() => setColor(c.color)} />)}
             </div>
@@ -159,7 +159,7 @@ function Picker({ models, design, onAdd, onClose }: { models: CModel[]; design: 
         )}
         <button disabled={!model || !color || !!model.colors.find(c => c.color === color)?.sold_out} onClick={() => { if (model) { onAdd({ design: design?.code ?? null, model, color, series: fixed !== undefined ? 1 : series, fixed }); onClose(); } }}
           className="w-full py-3 rounded-xl bg-[#1e3a5f] text-white font-bold disabled:opacity-40">
-          أضف للطلب
+          {model && !color && !design ? 'اختار اللون الأول يا قائد' : 'أضف للطلب'}
         </button>
       </div>
     </div>
