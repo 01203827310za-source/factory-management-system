@@ -103,63 +103,70 @@ function Stepper({ value, onChange }: { value: number; onChange: (v: number) => 
   );
 }
 
-function Picker({ models, design, onAdd, onClose }: { models: CModel[]; design: CDesign | null; onAdd: (l: Omit<Line, 'key'>) => void; onClose: () => void }) {
-  const [model, setModel] = useState<CModel | null>(models.length === 1 ? models[0] : null);
-  const [color, setColor] = useState(design?.color ?? '');
-  const [series, setSeries] = useState(1);
-  const fixed = design ? design.pieces : model?.colors.find(c => c.color === color)?.pieces;
+/** One colour the shop can pick in the order sheet (a design photo in that colour, or a plain colour). */
+interface Opt { key: string; color: string; image?: string; design: string | null; model: CModel; sold_out?: boolean; pieces?: number; }
+
+/** The order sheet: every colour of the piece/design in one list — the shop picks as many colours as it wants, each with its series. */
+function Picker({ title, options, preselect, note, onAdd, onClose }: {
+  title: string; options: Opt[]; preselect?: string; note?: string;
+  onAdd: (lines: Omit<Line, 'key'>[]) => void; onClose: () => void;
+}) {
+  const [qty, setQty] = useState<Record<string, number>>(() => {
+    const o = options.find(x => x.key === preselect && !x.sold_out);
+    return o ? { [o.key]: 1 } : {};
+  });
+  const chosen = options.filter(o => !o.sold_out && (qty[o.key] ?? 0) > 0);
+  const pcs = (o: Opt) => (o.pieces != null ? o.pieces : (qty[o.key] ?? 0) * SERIES);
+  const totalPcs = chosen.reduce((n, o) => n + pcs(o), 0);
+  const total = chosen.reduce((n, o) => n + pcs(o) * o.model.price, 0);
+  const set = (k: string, v: number) => setQty(q => ({ ...q, [k]: Math.max(0, v) }));
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" dir="rtl">
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
-      <div className="relative bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-4 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div className="relative bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-4 space-y-3 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between">
-          <h3 className="font-bold text-gray-800">{models[0]?.name}{design ? ` ${design.color} — ${design.code}` : ''}</h3>
+          <h3 className="font-bold text-gray-800">{title}</h3>
           <button onClick={onClose} aria-label="إغلاق" className="p-1.5 hover:bg-gray-100 rounded-full"><X size={18} /></button>
         </div>
-        {design && <img src={`${ORIGIN}${design.image}`} alt={design.code} className="w-full max-h-[60vh] object-contain rounded-xl bg-gray-50" />}
-        {models.length > 1 && (
-          <div>
-            <p className="text-sm text-gray-600 mb-1.5">اطبعه على</p>
-            <div className="grid grid-cols-3 gap-2">
-              {models.map(m => (
-                <button key={m.code} onClick={() => { setModel(m); setColor(''); }}
-                  className={`rounded-xl border px-2 py-2 text-sm ${model?.code === m.code ? 'border-[#1e3a5f] bg-[#1e3a5f] text-white' : 'border-gray-300 hover:bg-gray-50'}`}>
-                  <span className="block font-bold">{m.name}</span>
-                  <span className={`block text-xs ${model?.code === m.code ? 'text-white/80' : 'text-gray-500'}`}>{fmt(m.price)} ج</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        {model && !design && (
-          <div>
-            <p className="text-base font-bold text-[#1e3a5f] mb-2">اختار اللون يا قائد 👇</p>
-            <div className="flex flex-wrap gap-3">
-              {model.colors.map(c => <ColorTile key={c.color} c={c} selected={color === c.color} onClick={() => setColor(c.color)} />)}
-            </div>
-          </div>
-        )}
-        {model && color && model.colors.find(c => c.color === color)?.sold_out && (
-          <p className="rounded-xl bg-red-50 border border-red-200 p-3 text-sm text-red-700">{SOLD_OUT_MSG}</p>
-        )}
-        {model && color && !model.colors.find(c => c.color === color)?.sold_out && fixed !== undefined && (
-          <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm">
-            <p className="text-amber-800">متاح من اللون ده <b>{piecesLabel(fixed)} بس</b> — الطلب هيبقى على {fixed === 1 ? 'القطعة دي' : 'دول'}.</p>
-            <p className="text-xs text-gray-600 mt-1">{fmt(fixed)} قطعة × {fmt(model.price)} = <b className="text-gray-800">{fmt(fixed * model.price)} ج</b></p>
-          </div>
-        )}
-        {model && color && !model.colors.find(c => c.color === color)?.sold_out && fixed === undefined && (
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-600">عدد السريات <span className="text-xs text-gray-400">(السرية {SERIES} مقاسات)</span></p>
-              <p className="text-xs text-gray-500 mt-0.5">{fmt(series * SERIES)} قطعة × {fmt(model.price)} = <b className="text-gray-800">{fmt(series * SERIES * model.price)} ج</b></p>
-            </div>
-            <Stepper value={series} onChange={setSeries} />
-          </div>
-        )}
-        <button disabled={!model || !color || !!model.colors.find(c => c.color === color)?.sold_out} onClick={() => { if (model) { onAdd({ design: design?.code ?? null, model, color, series: fixed !== undefined ? 1 : series, fixed }); onClose(); } }}
+        {note && <p className="rounded-xl bg-red-50 border border-red-200 p-3 text-sm text-red-700">{note}</p>}
+        <p className="text-base font-bold text-[#1e3a5f]">اختار الألوان وعدد السريات يا قائد 👇</p>
+        <p className="text-xs text-gray-500 -mt-2">تقدر تختار أكتر من لون — السرية {SERIES} قطع ({SERIES} مقاسات)</p>
+        <div className="divide-y divide-gray-100">
+          {options.map(o => {
+            const q = qty[o.key] ?? 0;
+            return (
+              <div key={o.key} className={`flex items-center gap-3 py-2.5 ${o.sold_out ? 'opacity-50' : ''}`}>
+                <span className="w-14 h-14 rounded-lg overflow-hidden border border-gray-200 shrink-0 bg-gray-100">
+                  {o.image ? <img src={`${ORIGIN}${o.image}`} alt={o.color} className="w-full h-full object-cover" />
+                    : <span className="block w-full h-full" style={{ background: swatchOf(o.color) }} />}
+                </span>
+                <div className="flex-1 min-w-0">
+                  <p className="font-bold text-gray-800">{o.color}</p>
+                  <p className="text-xs text-gray-500">{fmt(o.model.price)} ج القطعة{o.design ? ` • ${o.design}` : ''}</p>
+                </div>
+                {o.sold_out ? <span className="text-xs text-red-600 font-bold">خلص يا قائد</span>
+                  : o.pieces != null ? (
+                    <button type="button" onClick={() => set(o.key, q ? 0 : 1)}
+                      className={`text-xs rounded-lg px-3 py-1.5 border ${q ? 'bg-[#1e3a5f] text-white border-[#1e3a5f]' : 'border-amber-400 text-amber-700'}`}>
+                      {q ? `✓ ${piecesLabel(o.pieces)}` : `خد ${piecesLabel(o.pieces)} (آخر المتاح)`}
+                    </button>
+                  ) : (
+                    <div className="inline-flex items-center border border-gray-300 rounded-lg overflow-hidden">
+                      <button type="button" aria-label="أقل" onClick={() => set(o.key, q - 1)} className="px-2.5 py-1.5 hover:bg-gray-100"><Minus size={14} /></button>
+                      <span className={`px-2 text-sm font-bold min-w-[2.25rem] text-center ${q ? 'text-[#1e3a5f]' : 'text-gray-300'}`}>{fmt(q)}</span>
+                      <button type="button" aria-label="أكتر" onClick={() => set(o.key, q + 1)} className="px-2.5 py-1.5 hover:bg-gray-100"><Plus size={14} /></button>
+                    </div>
+                  )}
+              </div>
+            );
+          })}
+        </div>
+        <button disabled={!chosen.length} onClick={() => {
+            onAdd(chosen.map(o => ({ design: o.design, model: o.model, color: o.color, series: o.pieces != null ? 1 : qty[o.key], fixed: o.pieces })));
+            onClose();
+          }}
           className="w-full py-3 rounded-xl bg-[#1e3a5f] text-white font-bold disabled:opacity-40">
-          {model && !color && !design ? 'اختار اللون الأول يا قائد' : 'أضف للطلب'}
+          {chosen.length ? `أضف للطلب — ${fmt(totalPcs)} قطعة • ${fmt(total)} ج` : 'اختار اللون يا قائد'}
         </button>
       </div>
     </div>
@@ -169,7 +176,7 @@ function Picker({ models, design, onAdd, onClose }: { models: CModel[]; design: 
 export default function PublicCatalog() {
   const [data, setData] = useState<Catalog | null>(null);
   const [error, setError] = useState('');
-  const [picking, setPicking] = useState<{ design: CDesign | null; models: CModel[] } | null>(null);
+  const [picking, setPicking] = useState<{ title: string; options: Opt[]; preselect?: string; note?: string } | null>(null);
   const [notice, setNotice] = useState('');
   const [piece, setPiece] = useState('');
   const [tab, setTab] = useState<'designs' | 'plain'>('designs');
@@ -248,7 +255,11 @@ export default function PublicCatalog() {
               {groupDesigns(data.designs.filter(d => !piece || d.model_code === piece)).map(g => {
                 const model = data.printable.find(m => m.code === g[0].model_code);
                 if (!model) return null;
-                return <DesignCard key={g[0].group ?? g[0].code} designs={g} model={model} onOrder={d => (d.sold_out ? setNotice(SOLD_OUT_MSG) : setPicking({ design: d, models: [{ ...model, price: d.price ?? model.price }] }))} />;
+                return <DesignCard key={g[0].group ?? g[0].code} designs={g} model={model} onOrder={d => setPicking({
+                  title: `${model.name}${g[0].title ? ` — ${g[0].title}` : ''}`,
+                  options: g.map(x => ({ key: x.code, color: x.color, image: x.image, design: x.code, model: { ...model, price: x.price ?? model.price }, sold_out: x.sold_out, pieces: x.pieces ?? undefined })),
+                  preselect: d.code, note: d.sold_out ? SOLD_OUT_MSG : undefined,
+                })} />;
               })}
             </div>
           </section>
@@ -257,7 +268,7 @@ export default function PublicCatalog() {
         {showPlain && (
           <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {plain.map(m => (
-              <button key={m.code} onClick={() => setPicking({ design: null, models: [m] })} className="text-right bg-white rounded-xl border border-gray-200 p-4 hover:shadow-md transition">
+              <button key={m.code} onClick={() => setPicking({ title: m.name, options: m.colors.map(c => ({ key: c.color, color: c.color, image: c.image, design: null, model: m, sold_out: c.sold_out, pieces: c.pieces ?? undefined })) })} className="text-right bg-white rounded-xl border border-gray-200 p-4 hover:shadow-md transition">
                 <div className="flex items-start justify-between gap-3">
                   <span className="font-bold text-gray-800 text-lg">{m.name}</span>
                   <span className="font-bold text-[#1e3a5f] whitespace-nowrap">{fmt(m.price)} ج <span className="text-xs text-gray-400 font-normal">القطعة</span></span>
@@ -274,7 +285,7 @@ export default function PublicCatalog() {
         {data.designs.length === 0 && plain.length === 0 && <p className="text-center text-gray-400 py-16">الكتالوج بيتجهز — ارجع كمان شوية</p>}
       </main>
 
-      {picking && <Picker models={picking.models} design={picking.design} onAdd={add} onClose={() => setPicking(null)} />}
+      {picking && <Picker {...picking} onAdd={ls => ls.forEach(add)} onClose={() => setPicking(null)} />}
 
       {cart.length > 0 && (
         <div className="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-gray-200 shadow-lg">
