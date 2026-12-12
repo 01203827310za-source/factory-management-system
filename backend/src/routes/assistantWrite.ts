@@ -93,6 +93,14 @@ router.post('/design', async (req, res, next) => {
       process.env.JWT_SECRET!,
       { expiresIn: '2m' },
     );
+    // Show / hide a photo in the catalog: { show_code | hide_code: 'T-101' } (never deletes it).
+    const toggle = String(req.body?.hide_code || req.body?.show_code || '').trim();
+    if (toggle) {
+      const d = await prisma.design.findUnique({ where: { code: toggle }, select: { id: true } });
+      if (!d) return res.status(404).json({ message: `مفيش صورة بالرقم ${toggle}` });
+      const r = await callApi('PUT', `/api/designs/${d.id}`, token, { active: !req.body?.hide_code }, null);
+      return res.status(r.status >= 200 && r.status < 300 ? 200 : 422).json({ op: 'design.toggle', status: r.status, result: r.body });
+    }
     const result = await callApi('POST', '/api/designs', token, body, null);
     await prisma.auditLog.create({
       data: { user_id: user.id, user_name: user.username, module: AUDIT_MODULE, action: 'CREATE', record_id: randomUUID(),
