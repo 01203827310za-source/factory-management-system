@@ -44,7 +44,8 @@ app.use(helmet());
 app.use(cors({
   origin: [
     'http://localhost:5173',
-    'https://laudable-reflection-production-904d.up.railway.app'
+    'https://laudable-reflection-production-904d.up.railway.app',
+    'https://baxfactory.up.railway.app'
   ],
   credentials: true
 }));
