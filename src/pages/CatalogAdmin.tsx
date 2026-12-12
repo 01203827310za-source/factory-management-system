@@ -7,9 +7,9 @@ import { useAuth } from '../contexts/AuthContext';
 const API = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 const ORIGIN = API.replace(/\/api\/?$/, '');
 const fmt = (n: number) => n.toLocaleString('ar-EG');
-const PIECES: { code: string; name: string }[] = [{ code: '1001', name: 'هودي' }, { code: '1002', name: 'راوند' }, { code: '1003', name: 'جاكيت' }, { code: '1006', name: 'بربري جاهز' }];
+const PIECES: { code: string; name: string }[] = [{ code: '1001', name: 'هودي' }, { code: '1002', name: 'راوند' }, { code: '1003', name: 'جاكيت' }, { code: '1006', name: 'بربري تطريز' }, { code: '1007', name: 'ريبرسنت' }, { code: '1008', name: 'فيك فريندز' }];
 const PRICE_LABELS: Record<string, string> = {
-  '1001': 'هودي مطبوع', '1002': 'راوند مطبوع', '1003': 'جاكيت مطبوع', '1006': 'بربري جاهز',
+  '1001': 'هودي مطبوع', '1002': 'راوند مطبوع', '1003': 'جاكيت مطبوع', '1006': 'بربري تطريز', '1007': 'ريبرسنت', '1008': 'فيك فريندز',
 };
 
 const PLAIN_LABELS: Record<string, string> = { '1001': 'هودي سادة', '1002': 'راوند سادة', '1003': 'جاكيت سادة', '1005': 'بنطلون سادة', '1004': 'ترنج سادة' };

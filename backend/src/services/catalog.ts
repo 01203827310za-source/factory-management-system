@@ -13,15 +13,17 @@ export interface CatalogSettings {
   printable: string[];                      // plain pieces a design is printed on
   ready: string[];                          // sold as they are (pre-printed / plain)
   plain: string[];                          // the «سادة» tab: plain pieces, colours from stock
+  names: Record<string, string>;            // the name shops see for a piece (else its stock-card name)
   plain_prices: Record<string, number>;     // per piece; a plain piece with no price is not shown
   hide_after_days: number;
 }
 export const DEFAULT_SETTINGS: CatalogSettings = {
   whatsapp: '01055521381',
-  prices: { '1001': 490, '1002': 410, '1003': 520, '1006': 385 },
-  printable: ['1001', '1002', '1003', '1006'],   // pieces a catalog photo can be: plain ones printed on order, and the ready Burberry
+  prices: { '1001': 490, '1002': 410, '1003': 520, '1006': 385, '1007': 385, '1008': 385 },
+  printable: ['1001', '1002', '1003', '1006', '1007', '1008'],   // pieces a catalog photo can be: plain ones printed on order, and the ready Burberry
   ready: [],                                // no "ready to ship" section — the catalog is the photos only
   plain: ['1001', '1002', '1003', '1005', '1004'],
+  names: { '1006': 'بربري تطريز', '1007': 'ريبرسنت', '1008': 'فيك فريندز' },
   plain_prices: { '1001': 385, '1002': 340, '1003': 450, '1005': 370, '1004': 750 },
   hide_after_days: 14,
 };
@@ -33,6 +35,7 @@ export function mergeSettings(raw: unknown): CatalogSettings {
     printable: DEFAULT_SETTINGS.printable,       // not editable from the page — set in code
     ready: Array.isArray(r.ready) ? r.ready.map(String) : DEFAULT_SETTINGS.ready,
     plain: DEFAULT_SETTINGS.plain,
+    names: DEFAULT_SETTINGS.names,
     plain_prices: { ...DEFAULT_SETTINGS.plain_prices, ...(r.plain_prices ?? {}) },
     hide_after_days: Number.isFinite(Number(r.hide_after_days)) && Number(r.hide_after_days) >= 3 ? Number(r.hide_after_days) : DEFAULT_SETTINGS.hide_after_days,
   };

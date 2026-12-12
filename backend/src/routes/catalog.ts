@@ -76,8 +76,9 @@ publicCatalogRouter.get('/', async (_req, res) => {
     const settings = await loadSettings();
     if (!seasonId) return res.json({ designs: [], printable: [], ready: [], plain: [], whatsapp: settings.whatsapp });
     const { stock, sales } = await stockColors(seasonId);
-    const printable = catalogModels(settings.printable, stock, settings.prices);
-    const printableAll = catalogModels(settings.printable, stock, settings.prices, true);   // + colours that ran out («خلص»)
+    const named = (ms: CatalogModel[]) => ms.map(m => ({ ...m, name: settings.names[m.code] ?? m.name }));
+    const printable = named(catalogModels(settings.printable, stock, settings.prices));
+    const printableAll = named(catalogModels(settings.printable, stock, settings.prices, true));   // + colours that ran out («خلص»)
     // A photo shows one piece in one colour: it is sold as it is, and only while that piece has that colour in stock.
     const photos = await plainPhotos();
     const versions = new Map((await prisma.design.findMany({ where: { image_v: { gt: 1 } }, select: { code: true, image_v: true } })).map(d => [d.code, d.image_v]));
