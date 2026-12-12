@@ -89,14 +89,16 @@ export function designViews(designs: DesignRow[], stats: Map<string, DesignStat>
 }
 
 export interface StockColor { code: string; name: string; color: string; available: number; }
-export interface CatalogColor { color: string; low: boolean; pieces?: number; image?: string; }
+export interface CatalogColor { color: string; low: boolean; pieces?: number; image?: string; sold_out?: boolean; }
 export interface CatalogModel { code: string; name: string; price: number; colors: CatalogColor[]; }
-export function catalogModels(codes: string[], stock: StockColor[], prices: Record<string, number>): CatalogModel[] {
+export function catalogModels(codes: string[], stock: StockColor[], prices: Record<string, number>, withSoldOut = false): CatalogModel[] {
   return codes.map(code => {
     const rows = stock.filter(s => s.code === code);
-    const colors = rows.filter(r => r.available > 0).sort((a, b) => b.available - a.available)
+    const colors: CatalogColor[] = rows.filter(r => r.available > 0).sort((a, b) => b.available - a.available)
       // under a series: the shop can only take what is left (e.g. 2 pieces), so the count is shown and the order is for those
       .map(r => (r.available < 4 ? { color: r.color, low: true, pieces: r.available } : { color: r.color, low: false }));
+    // the shop still sees a colour that ran out — marked «خلص» — instead of it vanishing
+    if (withSoldOut) for (const r of rows) if (r.available <= 0 && !colors.some(c => c.color === r.color)) colors.push({ color: r.color, low: false, sold_out: true });
     return { code, name: rows[0]?.name ?? code, price: Number(prices[code]) || 0, colors };
   }).filter(m => m.price > 0 && m.colors.length > 0);
 }

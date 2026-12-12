@@ -9,13 +9,14 @@ const ORIGIN = API.replace(/\/api\/?$/, '');
 const SERIES = 4;
 const fmt = (n: number) => n.toLocaleString('ar-EG');
 
-interface CColor { color: string; low: boolean; pieces?: number; image?: string; }
+interface CColor { color: string; low: boolean; pieces?: number; image?: string; sold_out?: boolean; }
 interface CModel { code: string; name: string; price: number; colors: CColor[]; }
-interface CDesign { code: string; title: string; model_code: string; color: string; low: boolean; pieces?: number; popular: boolean; is_new: boolean; image: string; group?: string; price?: number; }
+interface CDesign { code: string; title: string; model_code: string; color: string; low: boolean; pieces?: number; popular: boolean; is_new: boolean; image: string; group?: string; price?: number; sold_out?: boolean; }
 interface Catalog { whatsapp: string; designs: CDesign[]; printable: CModel[]; ready: CModel[]; plain?: CModel[]; }
 // fixed = the last pieces of a colour (under a series): the order is for exactly those, not a full series
 interface Line { key: string; design: string | null; model: CModel; color: string; series: number; fixed?: number; }
 const qty = (l: Pick<Line, 'series' | 'fixed'>) => l.fixed ?? l.series * SERIES;
+const SOLD_OUT_MSG = 'اللون ده خلص يا قائد 🤍 اختار لون تاني، أو كلّمنا على الواتساب ونعرّفك أول ما يرجع.';
 const piecesLabel = (n: number) => (n === 1 ? 'قطعة واحدة' : n === 2 ? 'قطعتين' : `${fmt(n)} قطع`);
 
 const SWATCH: Record<string, string> = {
@@ -42,7 +43,8 @@ function DesignCard({ designs, model, onOrder }: { designs: CDesign[]; model: CM
     <div className="text-right bg-white rounded-xl border border-gray-200 overflow-hidden">
       <button type="button" onClick={() => onOrder(d)} className="relative block w-full bg-gray-100">
         {/* the photo's own shape: a portrait shows tall, a front+back photo shows wide — nothing cropped */}
-        <img src={`${ORIGIN}${d.image}`} alt={d.code} loading="lazy" className="w-full h-auto block" />
+        <img src={`${ORIGIN}${d.image}`} alt={d.code} loading="lazy" className={`w-full h-auto block ${d.sold_out ? 'opacity-60' : ''}`} />
+        {d.sold_out && <span className="absolute inset-x-0 top-1/2 -translate-y-1/2 mx-auto w-fit bg-red-600/90 text-white text-lg font-bold rounded-xl px-5 py-2 shadow">خلص يا قائد</span>}
         {popular && <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 text-[11px] bg-orange-500 text-white rounded-full px-2 py-0.5"><Flame size={11} /> الأكتر طلبًا</span>}
         {!popular && isNew && <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 text-[11px] bg-emerald-600 text-white rounded-full px-2 py-0.5"><Sparkles size={11} /> جديد</span>}
       </button>
@@ -51,8 +53,8 @@ function DesignCard({ designs, model, onOrder }: { designs: CDesign[]; model: CM
           {designs.map((x, j) => (
             <button key={x.code} type="button" onClick={() => setI(j)} className="shrink-0 text-center">
               <img src={`${ORIGIN}${x.image}`} alt={x.color} loading="lazy"
-                className={`w-20 h-20 object-contain bg-gray-100 rounded-lg border-2 ${j === i ? 'border-[#1e3a5f]' : 'border-gray-200'}`} />
-              <span className={`block text-xs mt-0.5 ${j === i ? 'font-bold text-[#1e3a5f]' : 'text-gray-600'}`}>{x.color}</span>
+                className={`w-20 h-20 object-contain bg-gray-100 rounded-lg border-2 ${j === i ? 'border-[#1e3a5f]' : 'border-gray-200'} ${x.sold_out ? 'opacity-40' : ''}`} />
+              <span className={`block text-xs mt-0.5 ${j === i ? 'font-bold text-[#1e3a5f]' : 'text-gray-600'}`}>{x.color}{x.sold_out ? ' • خلص' : ''}</span>
             </button>
           ))}
         </div>
@@ -78,12 +80,14 @@ function ColorTile({ c, selected, onClick, size = 'md' }: { c: CColor; selected?
   const Tag = onClick ? 'button' : 'div';
   return (
     <Tag type={onClick ? 'button' : undefined} onClick={onClick} className={`flex flex-col items-center gap-1 ${onClick ? 'cursor-pointer' : ''}`}>
-      <span className={`${box} rounded-xl overflow-hidden border-2 ${selected ? 'border-[#1e3a5f] ring-2 ring-[#1e3a5f]/30' : 'border-gray-200'} block`}>
+      <span className={`${box} relative rounded-xl overflow-hidden border-2 ${selected ? 'border-[#1e3a5f] ring-2 ring-[#1e3a5f]/30' : 'border-gray-200'} block ${c.sold_out ? 'opacity-50' : ''}`}>
+        {c.sold_out && <span className="absolute inset-x-0 bottom-0 bg-red-600/90 text-white text-[10px] text-center z-10">خلص</span>}
         {c.image
           ? <img src={`${ORIGIN}${c.image}`} alt={c.color} loading="lazy" className="w-full h-full object-cover" />
           : <span className="block w-full h-full" style={{ background: swatchOf(c.color) }} />}
       </span>
       <span className={`text-xs ${selected ? 'font-bold text-[#1e3a5f]' : 'text-gray-700'}`}>{c.color}</span>
+      {c.sold_out && <span className="text-[10px] text-red-600 -mt-1">خلص يا قائد</span>}
       {c.low && <span className="text-[10px] text-amber-600 -mt-1">{c.pieces ? `${piecesLabel(c.pieces)} بس` : 'آخر قطع'}</span>}
     </Tag>
   );
@@ -135,13 +139,16 @@ function Picker({ models, design, onAdd, onClose }: { models: CModel[]; design: 
             </div>
           </div>
         )}
-        {model && color && fixed !== undefined && (
+        {model && color && model.colors.find(c => c.color === color)?.sold_out && (
+          <p className="rounded-xl bg-red-50 border border-red-200 p-3 text-sm text-red-700">{SOLD_OUT_MSG}</p>
+        )}
+        {model && color && !model.colors.find(c => c.color === color)?.sold_out && fixed !== undefined && (
           <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm">
             <p className="text-amber-800">متاح من اللون ده <b>{piecesLabel(fixed)} بس</b> — الطلب هيبقى على {fixed === 1 ? 'القطعة دي' : 'دول'}.</p>
             <p className="text-xs text-gray-600 mt-1">{fmt(fixed)} قطعة × {fmt(model.price)} = <b className="text-gray-800">{fmt(fixed * model.price)} ج</b></p>
           </div>
         )}
-        {model && color && fixed === undefined && (
+        {model && color && !model.colors.find(c => c.color === color)?.sold_out && fixed === undefined && (
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-gray-600">عدد السريات <span className="text-xs text-gray-400">(السرية {SERIES} مقاسات)</span></p>
@@ -150,7 +157,7 @@ function Picker({ models, design, onAdd, onClose }: { models: CModel[]; design: 
             <Stepper value={series} onChange={setSeries} />
           </div>
         )}
-        <button disabled={!model || !color} onClick={() => { if (model) { onAdd({ design: design?.code ?? null, model, color, series: fixed !== undefined ? 1 : series, fixed }); onClose(); } }}
+        <button disabled={!model || !color || !!model.colors.find(c => c.color === color)?.sold_out} onClick={() => { if (model) { onAdd({ design: design?.code ?? null, model, color, series: fixed !== undefined ? 1 : series, fixed }); onClose(); } }}
           className="w-full py-3 rounded-xl bg-[#1e3a5f] text-white font-bold disabled:opacity-40">
           أضف للطلب
         </button>
@@ -163,6 +170,7 @@ export default function PublicCatalog() {
   const [data, setData] = useState<Catalog | null>(null);
   const [error, setError] = useState('');
   const [picking, setPicking] = useState<{ design: CDesign | null; models: CModel[] } | null>(null);
+  const [notice, setNotice] = useState('');
   const [piece, setPiece] = useState('');
   const [tab, setTab] = useState<'designs' | 'plain'>('designs');
   const [cart, setCart] = useState<Line[]>([]);
@@ -209,6 +217,14 @@ export default function PublicCatalog() {
         </div>
       </header>
 
+      {notice && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-6" onClick={() => setNotice('')}>
+          <div className="bg-white rounded-2xl p-5 max-w-sm text-center space-y-3" onClick={e => e.stopPropagation()}>
+            <p className="text-gray-800 leading-7">{notice}</p>
+            <button onClick={() => setNotice('')} className="w-full py-2.5 rounded-xl bg-[#1e3a5f] text-white font-bold">تمام</button>
+          </div>
+        </div>
+      )}
       <main className="max-w-5xl mx-auto px-4 py-5 space-y-6">
         {(plain.length > 0 && data.designs.length > 0) && (
           <div className="grid grid-cols-2 gap-2 bg-white border border-gray-200 rounded-2xl p-1.5 sticky top-2 z-30 shadow-sm">
@@ -232,7 +248,7 @@ export default function PublicCatalog() {
               {groupDesigns(data.designs.filter(d => !piece || d.model_code === piece)).map(g => {
                 const model = data.printable.find(m => m.code === g[0].model_code);
                 if (!model) return null;
-                return <DesignCard key={g[0].group ?? g[0].code} designs={g} model={model} onOrder={d => setPicking({ design: d, models: [{ ...model, price: d.price ?? model.price }] })} />;
+                return <DesignCard key={g[0].group ?? g[0].code} designs={g} model={model} onOrder={d => (d.sold_out ? setNotice(SOLD_OUT_MSG) : setPicking({ design: d, models: [{ ...model, price: d.price ?? model.price }] }))} />;
               })}
             </div>
           </section>

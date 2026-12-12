@@ -77,18 +77,19 @@ publicCatalogRouter.get('/', async (_req, res) => {
     if (!seasonId) return res.json({ designs: [], printable: [], ready: [], plain: [], whatsapp: settings.whatsapp });
     const { stock, sales } = await stockColors(seasonId);
     const printable = catalogModels(settings.printable, stock, settings.prices);
+    const printableAll = catalogModels(settings.printable, stock, settings.prices, true);   // + colours that ran out («خلص»)
     // A photo shows one piece in one colour: it is sold as it is, and only while that piece has that colour in stock.
     const photos = await plainPhotos();
     const versions = new Map((await prisma.design.findMany({ where: { image_v: { gt: 1 } }, select: { code: true, image_v: true } })).map(d => [d.code, d.image_v]));
     const shown = (await views(sales, settings, printable)).filter(v => v.shown)
-      .map(v => ({ v, offer: designOffer(v, printable) })).filter(x => x.offer);
+      .map(v => ({ v, offer: designOffer(v, printableAll) })).filter(x => x.offer);
     res.setHeader('Cache-Control', 'public, max-age=60');
     res.json({
       whatsapp: settings.whatsapp,
-      designs: shown.map(({ v: d, offer }) => ({ code: d.code, title: d.title, model_code: d.model_code, color: offer!.color, low: offer!.low, pieces: offer!.pieces, popular: d.popular, is_new: d.age_days < 3, image: imageUrl(d.code, versions.get(d.code)), group: (d as { grp?: string }).grp || d.code, price: (d as { price?: number | null }).price ?? undefined })),
+      designs: shown.map(({ v: d, offer }) => ({ code: d.code, title: d.title, model_code: d.model_code, color: offer!.color, low: offer!.low, pieces: offer!.pieces, sold_out: offer!.sold_out || undefined, popular: d.popular, is_new: d.age_days < 3, image: imageUrl(d.code, versions.get(d.code)), group: (d as { grp?: string }).grp || d.code, price: (d as { price?: number | null }).price ?? undefined })),
       printable,
       ready: catalogModels(settings.ready, stock, settings.prices),
-      plain: withPlainPhotos(catalogModels(settings.plain, stock, settings.plain_prices), photos, c => imageUrl(c, versions.get(c)))
+      plain: withPlainPhotos(catalogModels(settings.plain, stock, settings.plain_prices, true), photos, c => imageUrl(c, versions.get(c)))
         .map(m => ({ ...m, name: `${m.name} سادة` })),
     });
   } catch (err) {
