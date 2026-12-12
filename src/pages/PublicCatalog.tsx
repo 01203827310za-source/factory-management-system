@@ -28,7 +28,9 @@ const swatchOf = (c: string) => SWATCH[c.replace(/[ىي]/g, 'ي').replace(/ة/g,
 function groupDesigns(designs: CDesign[]): CDesign[][] {
   const out = new Map<string, CDesign[]>();
   for (const d of designs) { const k = d.group ?? d.code; out.set(k, [...(out.get(k) ?? []), d]); }
-  return [...out.values()];
+  // inside a card, the last photo uploaded leads (T-105 before T-103)
+  const n = (c: string) => Number(c.replace(/\D/g, '')) || 0;
+  return [...out.values()].map(g => g.sort((a, b) => n(b.code) - n(a.code)));
 }
 
 /** One design: the chosen colour big, a small photo of every colour under it — tap one and it becomes the big one. */
@@ -38,8 +40,9 @@ function DesignCard({ designs, model, onOrder }: { designs: CDesign[]; model: CM
   const popular = designs.some(x => x.popular), isNew = designs.some(x => x.is_new);
   return (
     <div className="text-right bg-white rounded-xl border border-gray-200 overflow-hidden">
-      <button type="button" onClick={() => onOrder(d)} className="relative block w-full aspect-[3/4] bg-gray-100">
-        <img src={`${ORIGIN}${d.image}`} alt={d.code} loading="lazy" className="w-full h-full object-cover" />
+      <button type="button" onClick={() => onOrder(d)} className="relative block w-full bg-gray-100">
+        {/* the photo's own shape: a portrait shows tall, a front+back photo shows wide — nothing cropped */}
+        <img src={`${ORIGIN}${d.image}`} alt={d.code} loading="lazy" className="w-full h-auto block" />
         {popular && <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 text-[11px] bg-orange-500 text-white rounded-full px-2 py-0.5"><Flame size={11} /> الأكتر طلبًا</span>}
         {!popular && isNew && <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 text-[11px] bg-emerald-600 text-white rounded-full px-2 py-0.5"><Sparkles size={11} /> جديد</span>}
       </button>
@@ -48,7 +51,7 @@ function DesignCard({ designs, model, onOrder }: { designs: CDesign[]; model: CM
           {designs.map((x, j) => (
             <button key={x.code} type="button" onClick={() => setI(j)} className="shrink-0 text-center">
               <img src={`${ORIGIN}${x.image}`} alt={x.color} loading="lazy"
-                className={`w-16 h-20 object-cover rounded-lg border-2 ${j === i ? 'border-[#1e3a5f]' : 'border-gray-200'}`} />
+                className={`w-20 h-20 object-contain bg-gray-100 rounded-lg border-2 ${j === i ? 'border-[#1e3a5f]' : 'border-gray-200'}`} />
               <span className={`block text-xs mt-0.5 ${j === i ? 'font-bold text-[#1e3a5f]' : 'text-gray-600'}`}>{x.color}</span>
             </button>
           ))}
