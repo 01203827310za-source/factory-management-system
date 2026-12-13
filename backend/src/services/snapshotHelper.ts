@@ -18,7 +18,7 @@ export async function computeSnapshot(seasonId: number): Promise<SnapshotData> {
   const [
     sales, expenses, debtsData, clientAccts, returns_,
     paymentLogs, fabric, readyStock, accessories,
-    cuttingOrders, modelProds,
+    cuttingOrders, modelProds, cashAdjustmentRows, modelParts,
   ] = await Promise.all([
     prisma.sale.findMany({ where: { season_id: seasonId } }).then(effectiveSales),
     prisma.expenseRevenue.findMany({ where: { season_id: seasonId } }),
@@ -31,6 +31,8 @@ export async function computeSnapshot(seasonId: number): Promise<SnapshotData> {
     prisma.accessoriesWarehouse.findMany({ where: { season_id: seasonId } }),
     prisma.cuttingOrder.findMany({ where: { season_id: seasonId } }),
     prisma.modelProduction.findMany({ where: { season_id: seasonId } }),
+    prisma.cashAdjustment.findMany({ where: { season_id: seasonId } }),
+    prisma.modelPart.findMany({ where: { season_id: seasonId }, include: { model: { select: { qty_from_cutting: true } } } }),
   ]);
 
   const depositIn   = sales.reduce((s, sale) => s + sale.deposit_paid, 0);
@@ -97,8 +99,29 @@ export async function computeSnapshot(seasonId: number): Promise<SnapshotData> {
   const accessoriesValue = accessories
     .reduce((s, a) => s + Math.max(0, a.qty_in - a.qty_consumed) * a.cost, 0);
 
-  const cash               = netCash - remainingDebts;
-  const totalCurrentAssets = fabricValue + stockValue + accessoriesValue + moneyOwedToUs + cash;
+  // Same definition as the dashboard (which writes the daily snapshots), so a period's start and end are
+  // measured alike: cash in hand = every pound in − every pound out + cash-count reconciliations. Debts are an
+  // obligation shown on their own and NOT subtracted (subtracting them here made "live" ~debts lower than
+  // the stored snapshots and showed a false loss in «الربح حسب الفترة»).
+  const cashAdjustments = cashAdjustmentRows.reduce((n, a) => n + a.amount, 0);
+  const cash            = netCash + cashAdjustments;
+
+  // Cut pieces not yet turned into models, and models still in production — as on the dashboard.
+  const cutIndex  = new FuzzyKeyIndex(['exact', 'color']);
+  const usedByKey = new Map<string, number>();
+  modelParts.forEach(p => {
+    const key = cutIndex.resolve([p.cut_number, p.color]);
+    usedByKey.set(key, (usedByKey.get(key) || 0) + p.model.qty_from_cutting);
+  });
+  const cuttingInventoryValue = cuttingOrders.reduce((n, c) => {
+    const used = usedByKey.get(cutIndex.resolve([c.cut_number, c.color])) || 0;
+    return n + Math.max(0, c.total_pieces - used) * (c.cost_per_meter || 0);
+  }, 0);
+  const wipValue = modelProds
+    .filter(mp => mp.status === 'قيد التشغيل')
+    .reduce((n, mp) => n + mp.qty_received * ((mp as { cost_per_piece?: number }).cost_per_piece || 0), 0);
+
+  const totalCurrentAssets = cash + fabricValue + stockValue + accessoriesValue + cuttingInventoryValue + wipValue + moneyOwedToUs;
 
   return {
     total_current_assets: totalCurrentAssets,
