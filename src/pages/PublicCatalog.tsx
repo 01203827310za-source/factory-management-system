@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { MessageCircle, Minus, Plus, ShoppingBag, X, Flame, Sparkles } from 'lucide-react';
 
 // The catalog shops open from a link — no login. Prices are per piece; orders go by the series (4 sizes).
@@ -46,22 +46,55 @@ function groupDesigns(designs: CDesign[]): CDesign[][] {
 /** One design: the chosen colour big, a small photo of every colour under it — tap one and it becomes the big one. */
 function DesignCard({ designs, model, onOrder, focus }: { designs: CDesign[]; model: CModel; onOrder: (d: CDesign) => void; focus?: string }) {
   const [i, setI] = useState(() => Math.max(0, designs.findIndex(x => x.code === focus)));
-  useEffect(() => { const j = designs.findIndex(x => x.code === focus); if (j >= 0) setI(j); }, [focus, designs]);
+  const strip = useRef<HTMLDivElement>(null);
+  // RTL strips scroll with negative offsets in modern browsers — work with the absolute position
+  const goTo = (j: number, smooth = true) => {
+    const el = strip.current; if (!el) return;
+    const sign = getComputedStyle(el).direction === 'rtl' ? -1 : 1;
+    el.scrollTo({ left: sign * j * el.clientWidth, behavior: smooth ? 'smooth' : 'auto' });
+    setI(j);
+  };
+  const onScroll = () => {
+    const el = strip.current; if (!el || !el.clientWidth) return;
+    const j = Math.round(Math.abs(el.scrollLeft) / el.clientWidth);
+    if (j !== i && j >= 0 && j < designs.length) setI(j);
+  };
+  useEffect(() => { const j = designs.findIndex(x => x.code === focus); if (j >= 0) goTo(j, false); }, [focus, designs]);
+  const thumbs = useRef<HTMLDivElement>(null);
+  // keep the selected colour's thumbnail in sight while swiping (sideways only — never moves the page)
+  useEffect(() => {
+    const box = thumbs.current, t = box?.children[i] as HTMLElement | undefined;
+    if (!box || !t) return;
+    const br = box.getBoundingClientRect(), tr = t.getBoundingClientRect();
+    if (tr.left < br.left || tr.right > br.right) box.scrollBy({ left: tr.left + tr.width / 2 - (br.left + br.width / 2), behavior: 'smooth' });
+  }, [i]);
   const d = designs[Math.min(i, designs.length - 1)];
   const popular = designs.some(x => x.popular), isNew = designs.some(x => x.is_new);
   return (
     <div className="text-right bg-white rounded-xl border border-gray-200 overflow-hidden">
-      <button type="button" onClick={() => onOrder(d)} className="relative block w-full bg-gray-100">
-        {/* the photo's own shape: a portrait shows tall, a front+back photo shows wide — nothing cropped */}
-        <img src={`${ORIGIN}${d.image}`} alt={d.code} loading="lazy" className={`w-full h-auto block ${d.sold_out ? 'opacity-60' : ''}`} />
-        {d.sold_out && <span className="absolute inset-x-0 top-1/2 -translate-y-1/2 mx-auto w-fit bg-red-600/90 text-white text-lg font-bold rounded-xl px-5 py-2 shadow">خلص يا قائد</span>}
-        {popular && <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 text-[11px] bg-orange-500 text-white rounded-full px-2 py-0.5"><Flame size={11} /> الأكتر طلبًا</span>}
-        {!popular && isNew && <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 text-[11px] bg-emerald-600 text-white rounded-full px-2 py-0.5"><Sparkles size={11} /> جديد</span>}
-      </button>
-      {designs.length > 1 && (
-        <div className="flex gap-2 px-3 pt-3 overflow-x-auto">
+      <div className="relative bg-gray-100">
+        {/* swipe sideways between the colours; tap the photo to order the one showing */}
+        <div ref={strip} onScroll={onScroll} className="flex overflow-x-auto snap-x snap-mandatory items-center [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {designs.map((x, j) => (
-            <button key={x.code} type="button" onClick={() => setI(j)} className="shrink-0 text-center">
+            <button key={x.code} type="button" onClick={() => onOrder(x)} className="relative shrink-0 w-full snap-center block">
+              {/* the photo's own shape: a portrait shows tall, a front+back photo shows wide — nothing cropped */}
+              <img src={`${ORIGIN}${x.image}`} alt={x.code} loading={j === 0 ? 'eager' : 'lazy'} className={`w-full h-auto block ${x.sold_out ? 'opacity-60' : ''}`} />
+              {x.sold_out && <span className="absolute inset-x-0 top-1/2 -translate-y-1/2 mx-auto w-fit bg-red-600/90 text-white text-lg font-bold rounded-xl px-5 py-2 shadow">خلص يا قائد</span>}
+            </button>
+          ))}
+        </div>
+        {popular && <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 text-[11px] bg-orange-500 text-white rounded-full px-2 py-0.5 pointer-events-none"><Flame size={11} /> الأكتر طلبًا</span>}
+        {!popular && isNew && <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 text-[11px] bg-emerald-600 text-white rounded-full px-2 py-0.5 pointer-events-none"><Sparkles size={11} /> جديد</span>}
+        {designs.length > 1 && (
+          <div className="absolute bottom-2 inset-x-0 flex justify-center gap-1.5 pointer-events-none">
+            {designs.map((x, j) => <span key={x.code} className={`h-1.5 rounded-full transition-all ${j === i ? 'w-4 bg-white' : 'w-1.5 bg-white/60'} shadow`} />)}
+          </div>
+        )}
+      </div>
+      {designs.length > 1 && (
+        <div ref={thumbs} className="flex gap-2 px-3 pt-3 overflow-x-auto">
+          {designs.map((x, j) => (
+            <button key={x.code} type="button" onClick={() => goTo(j)} className="shrink-0 text-center">
               <img src={`${ORIGIN}${x.image}`} alt={x.color} loading="lazy"
                 className={`w-20 h-20 object-contain bg-gray-100 rounded-lg border-2 ${j === i ? 'border-[#1e3a5f]' : 'border-gray-200'} ${x.sold_out ? 'opacity-40' : ''}`} />
               <span className={`block text-xs mt-0.5 ${j === i ? 'font-bold text-[#1e3a5f]' : 'text-gray-600'}`}>{x.color}{x.sold_out ? ' • خلص' : ''}</span>
