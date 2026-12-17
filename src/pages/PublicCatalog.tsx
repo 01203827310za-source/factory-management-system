@@ -60,17 +60,11 @@ function DesignCard({ designs, model, onOrder, focus }: { designs: CDesign[]; mo
     if (j !== i && j >= 0 && j < designs.length) setI(j);
   };
   useEffect(() => { const j = designs.findIndex(x => x.code === focus); if (j >= 0) goTo(j, false); }, [focus, designs]);
-  // auto-play: every 3s move to the next colour, looping — only while the card is on screen,
-  // and it waits 6s after the customer touches/swipes so it never fights their hand
-  const [seen, setSeen] = useState(false);
+  // auto-play: every 3s move to the next colour, looping — every card, on screen or not;
+  // it waits 6s after the customer touches/swipes so it never fights their hand
   const pausedUntil = useRef(0);
   useEffect(() => {
-    const el = strip.current; if (!el || designs.length < 2) return;
-    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), { threshold: 0.6 });
-    io.observe(el); return () => io.disconnect();
-  }, [designs.length]);
-  useEffect(() => {
-    if (!seen || designs.length < 2) return;
+    if (designs.length < 2) return;
     const t = setInterval(() => {
       if (Date.now() < pausedUntil.current || document.hidden) return;
       const el = strip.current; if (!el || !el.clientWidth) return;
@@ -78,7 +72,7 @@ function DesignCard({ designs, model, onOrder, focus }: { designs: CDesign[]; mo
       goTo((cur + 1) % designs.length);
     }, 3000);
     return () => clearInterval(t);
-  }, [seen, designs.length]);
+  }, [designs.length]);
   const hold = () => { pausedUntil.current = Date.now() + 6000; };
   const thumbs = useRef<HTMLDivElement>(null);
   // keep the selected colour's thumbnail in sight while swiping (sideways only — never moves the page)
