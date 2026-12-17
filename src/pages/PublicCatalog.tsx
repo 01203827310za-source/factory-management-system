@@ -25,6 +25,15 @@ const SWATCH: Record<string, string> = {
 };
 const swatchOf = (c: string) => SWATCH[c.replace(/[ىي]/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, '')] ?? '#e5e7eb';
 
+/** Search by the photo's number (136, T-136, ١٣٦) or by name — returns the code it points at, if any. */
+const normQ = (q: string) => q.replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).trim().toLowerCase();
+function matchDesign(d: CDesign, modelName: string, q: string): boolean {
+  if (!q) return true;
+  const digits = q.replace(/\D/g, '');
+  if (digits && q.replace(/^t-?/, '') === digits) return d.code.replace(/\D/g, '') === digits;
+  return `${d.code} ${d.title} ${modelName} ${d.color}`.toLowerCase().includes(q);
+}
+
 /** Photos of one design in different colours (same group) become one card, in the order they came. */
 function groupDesigns(designs: CDesign[]): CDesign[][] {
   const out = new Map<string, CDesign[]>();
@@ -35,8 +44,9 @@ function groupDesigns(designs: CDesign[]): CDesign[][] {
 }
 
 /** One design: the chosen colour big, a small photo of every colour under it — tap one and it becomes the big one. */
-function DesignCard({ designs, model, onOrder }: { designs: CDesign[]; model: CModel; onOrder: (d: CDesign) => void }) {
-  const [i, setI] = useState(0);
+function DesignCard({ designs, model, onOrder, focus }: { designs: CDesign[]; model: CModel; onOrder: (d: CDesign) => void; focus?: string }) {
+  const [i, setI] = useState(() => Math.max(0, designs.findIndex(x => x.code === focus)));
+  useEffect(() => { const j = designs.findIndex(x => x.code === focus); if (j >= 0) setI(j); }, [focus, designs]);
   const d = designs[Math.min(i, designs.length - 1)];
   const popular = designs.some(x => x.popular), isNew = designs.some(x => x.is_new);
   return (
@@ -179,6 +189,8 @@ export default function PublicCatalog() {
   const [picking, setPicking] = useState<{ title: string; options: Opt[]; preselect?: string; note?: string } | null>(null);
   const [notice, setNotice] = useState('');
   const [piece, setPiece] = useState('');
+  const [query, setQuery] = useState('');
+  const q = normQ(query);
   const [tab, setTab] = useState<'designs' | 'plain'>('designs');
   const [cart, setCart] = useState<Line[]>([]);
   const [showCart, setShowCart] = useState(false);
@@ -243,6 +255,12 @@ export default function PublicCatalog() {
         )}
         {showDesigns && (
           <section>
+            <div className="relative mb-3">
+              <input value={query} onChange={e => setQuery(e.target.value)} inputMode="search"
+                placeholder="دوّر برقم الموديل (مثلاً 136) أو الاسم"
+                className="w-full border border-gray-300 rounded-xl px-4 py-2.5 pl-10 text-sm bg-white" />
+              {query && <button type="button" onClick={() => setQuery('')} aria-label="مسح" className="absolute left-2 top-1/2 -translate-y-1/2 p-1.5 text-gray-400"><X size={16} /></button>}
+            </div>
             <div className="flex flex-wrap gap-2 mb-3">
               {[{ code: '', name: 'الكل', price: 0 }, ...data.printable.filter(m => data.designs.some(d => d.model_code === m.code))].map(m => (
                 <button key={m.code} onClick={() => setPiece(m.code)}
@@ -255,7 +273,9 @@ export default function PublicCatalog() {
               {groupDesigns(data.designs.filter(d => !piece || d.model_code === piece)).map(g => {
                 const model = data.printable.find(m => m.code === g[0].model_code);
                 if (!model) return null;
-                return <DesignCard key={g[0].group ?? g[0].code} designs={g} model={model} onOrder={d => setPicking({
+                const hit = q ? g.find(x => matchDesign(x, model.name, q)) : undefined;
+                if (q && !hit) return null;
+                return <DesignCard key={g[0].group ?? g[0].code} designs={g} model={model} focus={hit?.code} onOrder={d => setPicking({
                   title: `${model.name}${g[0].title ? ` — ${g[0].title}` : ''}`,
                   options: g.map(x => ({ key: x.code, color: x.color, image: x.image, design: x.code, model: { ...model, price: x.price ?? model.price }, sold_out: x.sold_out, pieces: x.pieces ?? undefined })),
                   preselect: d.code, note: d.sold_out ? SOLD_OUT_MSG : undefined,
