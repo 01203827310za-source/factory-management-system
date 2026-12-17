@@ -60,6 +60,26 @@ function DesignCard({ designs, model, onOrder, focus }: { designs: CDesign[]; mo
     if (j !== i && j >= 0 && j < designs.length) setI(j);
   };
   useEffect(() => { const j = designs.findIndex(x => x.code === focus); if (j >= 0) goTo(j, false); }, [focus, designs]);
+  // auto-play: every 3s move to the next colour, looping — only while the card is on screen,
+  // and it waits 6s after the customer touches/swipes so it never fights their hand
+  const [seen, setSeen] = useState(false);
+  const pausedUntil = useRef(0);
+  useEffect(() => {
+    const el = strip.current; if (!el || designs.length < 2) return;
+    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), { threshold: 0.6 });
+    io.observe(el); return () => io.disconnect();
+  }, [designs.length]);
+  useEffect(() => {
+    if (!seen || designs.length < 2) return;
+    const t = setInterval(() => {
+      if (Date.now() < pausedUntil.current || document.hidden) return;
+      const el = strip.current; if (!el || !el.clientWidth) return;
+      const cur = Math.round(Math.abs(el.scrollLeft) / el.clientWidth);
+      goTo((cur + 1) % designs.length);
+    }, 3000);
+    return () => clearInterval(t);
+  }, [seen, designs.length]);
+  const hold = () => { pausedUntil.current = Date.now() + 6000; };
   const thumbs = useRef<HTMLDivElement>(null);
   // keep the selected colour's thumbnail in sight while swiping (sideways only — never moves the page)
   useEffect(() => {
@@ -74,7 +94,7 @@ function DesignCard({ designs, model, onOrder, focus }: { designs: CDesign[]; mo
     <div className="text-right bg-white rounded-xl border border-gray-200 overflow-hidden">
       <div className="relative bg-gray-100">
         {/* swipe sideways between the colours; tap the photo to order the one showing */}
-        <div ref={strip} onScroll={onScroll} className="flex overflow-x-auto snap-x snap-mandatory items-center [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div ref={strip} onScroll={onScroll} onTouchStart={hold} onPointerDown={hold} onWheel={hold} className="flex overflow-x-auto snap-x snap-mandatory items-center [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {designs.map((x, j) => (
             <button key={x.code} type="button" onClick={() => onOrder(x)} className="relative shrink-0 w-full snap-center block">
               {/* the photo's own shape: a portrait shows tall, a front+back photo shows wide — nothing cropped */}
@@ -94,7 +114,7 @@ function DesignCard({ designs, model, onOrder, focus }: { designs: CDesign[]; mo
       {designs.length > 1 && (
         <div ref={thumbs} className="flex gap-2 px-3 pt-3 overflow-x-auto">
           {designs.map((x, j) => (
-            <button key={x.code} type="button" onClick={() => goTo(j)} className="shrink-0 text-center">
+            <button key={x.code} type="button" onClick={() => { hold(); goTo(j); }} className="shrink-0 text-center">
               <img src={`${ORIGIN}${x.image}`} alt={x.color} loading="lazy"
                 className={`w-20 h-20 object-contain bg-gray-100 rounded-lg border-2 ${j === i ? 'border-[#1e3a5f]' : 'border-gray-200'} ${x.sold_out ? 'opacity-40' : ''}`} />
               <span className={`block text-xs mt-0.5 ${j === i ? 'font-bold text-[#1e3a5f]' : 'text-gray-600'}`}>{x.color}{x.sold_out ? ' • خلص' : ''}</span>
