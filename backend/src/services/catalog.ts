@@ -20,7 +20,7 @@ export interface CatalogSettings {
 export const DEFAULT_SETTINGS: CatalogSettings = {
   whatsapp: '01055521381',
   prices: { '1001': 490, '1002': 410, '1003': 520, '1006': 385, '1007': 385, '1008': 385 },
-  printable: ['1001', '1002', '1003', '1006', '1007', '1008'],   // pieces a catalog photo can be: plain ones printed on order, and the ready Burberry
+  printable: ['1001', '1002', '1003', '1005', '1006', '1007', '1008'],   // pieces a catalog photo can be: plain ones printed on order, and the ready Burberry
   ready: [],                                // no "ready to ship" section — the catalog is the photos only
   plain: ['1001', '1002', '1003', '1005', '1004'],
   names: { '1006': 'بربري تطريز', '1007': 'ريبرسنت', '1008': 'فيك فريندز' },
