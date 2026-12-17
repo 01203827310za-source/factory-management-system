@@ -83,7 +83,7 @@ function DesignCard({ designs, model, onOrder, focus }: { designs: CDesign[]; mo
     if (tr.left < br.left || tr.right > br.right) box.scrollBy({ left: tr.left + tr.width / 2 - (br.left + br.width / 2), behavior: 'smooth' });
   }, [i]);
   const d = designs[Math.min(i, designs.length - 1)];
-  const popular = designs.some(x => x.popular), isNew = designs.some(x => x.is_new);
+  const popular = designs.some(x => x.popular);
   return (
     <div className="text-right bg-white rounded-xl border border-gray-200 overflow-hidden">
       <div className="relative bg-gray-100">
@@ -98,7 +98,7 @@ function DesignCard({ designs, model, onOrder, focus }: { designs: CDesign[]; mo
           ))}
         </div>
         {popular && <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 text-[11px] bg-orange-500 text-white rounded-full px-2 py-0.5 pointer-events-none"><Flame size={11} /> الأكتر طلبًا</span>}
-        {!popular && isNew && <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 text-[11px] bg-emerald-600 text-white rounded-full px-2 py-0.5 pointer-events-none"><Sparkles size={11} /> جديد</span>}
+        {!popular && <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 text-[11px] bg-emerald-600 text-white rounded-full px-2 py-0.5 pointer-events-none"><Sparkles size={11} /> جديد</span>}
         {designs.length > 1 && (
           <div className="absolute bottom-2 inset-x-0 flex justify-center gap-1.5 pointer-events-none">
             {designs.map((x, j) => <span key={x.code} className={`h-1.5 rounded-full transition-all ${j === i ? 'w-4 bg-white' : 'w-1.5 bg-white/60'} shadow`} />)}
