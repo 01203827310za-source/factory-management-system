@@ -308,8 +308,7 @@ export default function PublicCatalog() {
   if (!data) return <div dir="rtl" className="min-h-screen flex items-center justify-center text-gray-400">جاري التحميل...</div>;
 
   return (
-    <div dir="rtl" className="min-h-screen bg-gray-50 pb-28">
-      <OfferTicker text={`🔥 خصم ${OFFER.pct.toLocaleString('ar-EG')}٪ على أي فاتورة فوق ${(OFFER.over / 1000).toLocaleString('ar-EG')} ألف جنيه`} />
+    <div dir="rtl" className="min-h-screen bg-gray-50 pb-40">
       <header className="bg-[#1e3a5f] text-white px-4 py-5">
         <div className="max-w-5xl mx-auto">
           <h1 className="text-2xl font-bold">BAX</h1>
@@ -388,8 +387,10 @@ export default function PublicCatalog() {
 
       {picking && <Picker {...picking} onAdd={ls => ls.forEach(add)} onClose={() => setPicking(null)} />}
 
+      {/* pinned to the bottom while scrolling: the cart (once something is in it), and the offer strip under it */}
+      <div className="fixed bottom-0 inset-x-0 z-40 shadow-lg">
       {cart.length > 0 && (
-        <div className="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-gray-200 shadow-lg">
+        <div className="bg-white border-t border-gray-200">
           <div className="max-w-5xl mx-auto px-4 py-3">
             {showCart && (
               <div className="space-y-2 mb-3 max-h-[50vh] overflow-y-auto">
@@ -425,6 +426,8 @@ export default function PublicCatalog() {
           </div>
         </div>
       )}
+      <OfferTicker text={`🔥 خصم ${OFFER.pct.toLocaleString('ar-EG')}٪ على أي فاتورة فوق ${(OFFER.over / 1000).toLocaleString('ar-EG')} ألف جنيه`} />
+      </div>
     </div>
   );
 }
