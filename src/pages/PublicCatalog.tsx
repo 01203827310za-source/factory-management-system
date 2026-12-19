@@ -55,6 +55,9 @@ function spreadByPiece(cards: CDesign[][]): CDesign[][] {
   return [...top, ...keyed.sort((a, b) => a.at - b.at || a.i - b.i).map(k => k.g)];
 }
 
+/** The current offer — the strip announces it and the cart applies it. */
+const OFFER = { over: 20000, pct: 2 };
+
 /** A moving strip at the very top with the current offer (text slides from left to right, Arabic-style ticker). */
 function OfferTicker({ text }: { text: string }) {
   const items = Array.from({ length: 12 }, (_, i) => <span key={i} className="px-8 shrink-0">{text}</span>);
@@ -282,11 +285,16 @@ export default function PublicCatalog() {
   });
   const total = useMemo(() => cart.reduce((n, l) => n + qty(l) * l.model.price, 0), [cart]);
   const piecesCount = cart.reduce((n, l) => n + qty(l), 0);
+  // the offer in the top strip: 2% off any invoice over 20,000
+  const discount = total > OFFER.over ? Math.round(total * OFFER.pct / 100) : 0;
+  const net = total - discount;
 
   const message = () => [
     'أهلاً، عايز أطلب من الكتالوج:',
     ...cart.map(l => `• ${l.model.name} ${l.color}${l.design ? ` (${l.design})` : ''} — ${l.fixed !== undefined ? `${l.fixed === 1 ? 'قطعة واحدة' : l.fixed === 2 ? 'قطعتين' : `${l.fixed} قطع`} (آخر المتاح)` : `${l.series} سرية`} (${qty(l)} قطعة × ${l.model.price})`),
-    `الإجمالي: ${total.toLocaleString('en-US')} ج + الشحن`,
+    ...(discount
+      ? [`الإجمالي: ${total.toLocaleString('en-US')} ج`, `خصم ${OFFER.pct}٪ (فاتورة فوق ${OFFER.over.toLocaleString('en-US')}): -${discount.toLocaleString('en-US')} ج`, `الإجمالي بعد الخصم: ${net.toLocaleString('en-US')} ج + الشحن`]
+      : [`الإجمالي: ${total.toLocaleString('en-US')} ج + الشحن`]),
     name.trim() ? `الاسم / المحل: ${name.trim()}` : '',
     city.trim() ? `المحافظة: ${city.trim()}` : '',
   ].filter(Boolean).join('\n');
@@ -301,7 +309,7 @@ export default function PublicCatalog() {
 
   return (
     <div dir="rtl" className="min-h-screen bg-gray-50 pb-28">
-      <OfferTicker text="🔥 خصم ٢٪ على أي فاتورة فوق ٢٠ ألف جنيه" />
+      <OfferTicker text={`🔥 خصم ${OFFER.pct.toLocaleString('ar-EG')}٪ على أي فاتورة فوق ${(OFFER.over / 1000).toLocaleString('ar-EG')} ألف جنيه`} />
       <header className="bg-[#1e3a5f] text-white px-4 py-5">
         <div className="max-w-5xl mx-auto">
           <h1 className="text-2xl font-bold">BAX</h1>
@@ -396,6 +404,9 @@ export default function PublicCatalog() {
                     </div>
                   </div>
                 ))}
+                {discount > 0
+                  ? <p className="text-sm font-bold text-green-700 bg-green-50 rounded-lg px-3 py-2">🎉 خصم {OFFER.pct}٪: -{fmt(discount)} ج — الإجمالي بعد الخصم {fmt(net)} ج</p>
+                  : total > 0 && <p className="text-xs text-orange-700 bg-orange-50 rounded-lg px-3 py-2">فاضلك {fmt(OFFER.over - total + 1)} ج وتاخد خصم {OFFER.pct}٪ على الفاتورة كلها</p>}
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   <input value={name} onChange={e => setName(e.target.value)} placeholder="اسمك / اسم المحل" className="border border-gray-300 rounded-lg px-3 py-2 text-sm" />
                   <input value={city} onChange={e => setCity(e.target.value)} placeholder="المحافظة" className="border border-gray-300 rounded-lg px-3 py-2 text-sm" />
@@ -405,7 +416,7 @@ export default function PublicCatalog() {
             <div className="flex items-center gap-3">
               <button onClick={() => setShowCart(s => !s)} className="flex items-center gap-2 text-sm text-gray-700 min-w-0">
                 <ShoppingBag size={18} />
-                <span className="truncate">{fmt(piecesCount)} قطعة • <b>{fmt(total)} ج</b></span>
+                <span className="truncate">{fmt(piecesCount)} قطعة • {discount > 0 && <s className="text-gray-400 ml-1">{fmt(total)}</s>}<b>{fmt(net)} ج</b>{discount > 0 && <span className="text-green-700 font-bold"> (خصم {OFFER.pct}٪)</span>}</span>
               </button>
               {waHref
                 ? <a href={waHref} target="_blank" rel="noopener noreferrer" className="mr-auto inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-green-600 text-white font-bold text-sm whitespace-nowrap"><MessageCircle size={16} /> اطلب على واتساب</a>
