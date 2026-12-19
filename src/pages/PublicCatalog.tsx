@@ -62,7 +62,7 @@ const OFFER = { over: 20000, pct: 2 };
 function OfferTicker({ text }: { text: string }) {
   const items = Array.from({ length: 12 }, (_, i) => <span key={i} className="px-8 shrink-0">{text}</span>);
   return (
-    <div className="bg-orange-500 text-white text-sm font-bold py-2 overflow-hidden" dir="ltr" aria-label={text}>
+    <div className="sticky top-0 z-40 h-9 flex items-center bg-orange-500 text-white text-sm font-bold overflow-hidden shadow" dir="ltr" aria-label={text}>
       <style>{`@keyframes bax-ticker{from{transform:translateX(-50%)}to{transform:translateX(0)}}
         .bax-ticker{animation:bax-ticker 28s linear infinite}
         @media (prefers-reduced-motion: reduce){.bax-ticker{animation:none}}`}</style>
@@ -293,7 +293,7 @@ export default function PublicCatalog() {
     'أهلاً، عايز أطلب من الكتالوج:',
     ...cart.map(l => `• ${l.model.name} ${l.color}${l.design ? ` (${l.design})` : ''} — ${l.fixed !== undefined ? `${l.fixed === 1 ? 'قطعة واحدة' : l.fixed === 2 ? 'قطعتين' : `${l.fixed} قطع`} (آخر المتاح)` : `${l.series} سرية`} (${qty(l)} قطعة × ${l.model.price})`),
     ...(discount
-      ? [`الإجمالي: ${total.toLocaleString('en-US')} ج`, `خصم ${OFFER.pct}٪ (فاتورة فوق ${OFFER.over.toLocaleString('en-US')}): -${discount.toLocaleString('en-US')} ج`, `الإجمالي بعد الخصم: ${net.toLocaleString('en-US')} ج + الشحن`]
+      ? [`الإجمالي: ${total.toLocaleString('en-US')} ج`, `خصم ${OFFER.pct.toLocaleString('ar-EG')}٪ (فاتورة فوق ${OFFER.over.toLocaleString('en-US')}): -${discount.toLocaleString('en-US')} ج`, `الإجمالي بعد الخصم: ${net.toLocaleString('en-US')} ج + الشحن`]
       : [`الإجمالي: ${total.toLocaleString('en-US')} ج + الشحن`]),
     name.trim() ? `الاسم / المحل: ${name.trim()}` : '',
     city.trim() ? `المحافظة: ${city.trim()}` : '',
@@ -308,7 +308,9 @@ export default function PublicCatalog() {
   if (!data) return <div dir="rtl" className="min-h-screen flex items-center justify-center text-gray-400">جاري التحميل...</div>;
 
   return (
-    <div dir="rtl" className="min-h-screen bg-gray-50 pb-40">
+    <div dir="rtl" className="min-h-screen bg-gray-50 pb-28">
+      <OfferTicker text={`🔥 خصم ${OFFER.pct.toLocaleString('ar-EG')}٪ على أي فاتورة فوق ${(OFFER.over / 1000).toLocaleString('ar-EG')} ألف جنيه`} />
+
       <header className="bg-[#1e3a5f] text-white px-4 py-5">
         <div className="max-w-5xl mx-auto">
           <h1 className="text-2xl font-bold">BAX</h1>
@@ -326,7 +328,7 @@ export default function PublicCatalog() {
       )}
       <main className="max-w-5xl mx-auto px-4 py-5 space-y-6">
         {(plain.length > 0 && data.designs.length > 0) && (
-          <div className="grid grid-cols-2 gap-2 bg-white border border-gray-200 rounded-2xl p-1.5 sticky top-2 z-30 shadow-sm">
+          <div className="grid grid-cols-2 gap-2 bg-white border border-gray-200 rounded-2xl p-1.5 sticky top-11 z-30 shadow-sm">
             {([['designs', 'الموديلات'], ['plain', 'السادة']] as const).map(([k, label]) => (
               <button key={k} onClick={() => setTab(k)}
                 className={`py-2.5 rounded-xl font-bold ${tab === k ? 'bg-[#1e3a5f] text-white' : 'text-gray-600'}`}>{label}</button>
@@ -387,10 +389,8 @@ export default function PublicCatalog() {
 
       {picking && <Picker {...picking} onAdd={ls => ls.forEach(add)} onClose={() => setPicking(null)} />}
 
-      {/* pinned to the bottom while scrolling: the cart (once something is in it), and the offer strip under it */}
-      <div className="fixed bottom-0 inset-x-0 z-40 shadow-lg">
       {cart.length > 0 && (
-        <div className="bg-white border-t border-gray-200">
+        <div className="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-gray-200 shadow-lg">
           <div className="max-w-5xl mx-auto px-4 py-3">
             {showCart && (
               <div className="space-y-2 mb-3 max-h-[50vh] overflow-y-auto">
@@ -405,9 +405,6 @@ export default function PublicCatalog() {
                     </div>
                   </div>
                 ))}
-                {discount > 0
-                  ? <p className="text-sm font-bold text-green-700 bg-green-50 rounded-lg px-3 py-2">🎉 خصم {OFFER.pct}٪: -{fmt(discount)} ج — الإجمالي بعد الخصم {fmt(net)} ج</p>
-                  : total > 0 && <p className="text-xs text-orange-700 bg-orange-50 rounded-lg px-3 py-2">فاضلك {fmt(OFFER.over - total + 1)} ج وتاخد خصم {OFFER.pct}٪ على الفاتورة كلها</p>}
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   <input value={name} onChange={e => setName(e.target.value)} placeholder="اسمك / اسم المحل" className="border border-gray-300 rounded-lg px-3 py-2 text-sm" />
                   <input value={city} onChange={e => setCity(e.target.value)} placeholder="المحافظة" className="border border-gray-300 rounded-lg px-3 py-2 text-sm" />
@@ -415,9 +412,15 @@ export default function PublicCatalog() {
               </div>
             )}
             <div className="flex items-center gap-3">
-              <button onClick={() => setShowCart(s => !s)} className="flex items-center gap-2 text-sm text-gray-700 min-w-0">
-                <ShoppingBag size={18} />
-                <span className="truncate">{fmt(piecesCount)} قطعة • {discount > 0 && <s className="text-gray-400 ml-1">{fmt(total)}</s>}<b>{fmt(net)} ج</b>{discount > 0 && <span className="text-green-700 font-bold"> (خصم {OFFER.pct}٪)</span>}</span>
+              <button onClick={() => setShowCart(s => !s)} className="flex items-center gap-2 text-sm text-gray-700 min-w-0 text-right">
+                <ShoppingBag size={18} className="shrink-0" />
+                <span className="min-w-0">
+                  <span className="block truncate">{fmt(piecesCount)} قطعة • {discount > 0 && <s className="text-gray-400 ml-1">{fmt(total)}</s>}<b>{fmt(net)} ج</b></span>
+                  {/* right under the count, so the shop sees how close the discount is */}
+                  {discount > 0
+                    ? <span className="block text-xs font-bold text-green-700">🎉 خدت خصم {OFFER.pct.toLocaleString('ar-EG')}٪ — وفّرت {fmt(discount)} ج</span>
+                    : <span className="block text-xs font-bold text-orange-600">فاضلك {fmt(OFFER.over - total + 1)} ج وتاخد خصم {OFFER.pct.toLocaleString('ar-EG')}٪</span>}
+                </span>
               </button>
               {waHref
                 ? <a href={waHref} target="_blank" rel="noopener noreferrer" className="mr-auto inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-green-600 text-white font-bold text-sm whitespace-nowrap"><MessageCircle size={16} /> اطلب على واتساب</a>
@@ -426,8 +429,6 @@ export default function PublicCatalog() {
           </div>
         </div>
       )}
-      <OfferTicker text={`🔥 خصم ${OFFER.pct.toLocaleString('ar-EG')}٪ على أي فاتورة فوق ${(OFFER.over / 1000).toLocaleString('ar-EG')} ألف جنيه`} />
-      </div>
     </div>
   );
 }
