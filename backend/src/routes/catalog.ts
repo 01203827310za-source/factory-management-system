@@ -18,7 +18,7 @@ import { logAudit } from '../services/auditHelper';
 import { cairoToday } from '../services/charity';
 import { computeStockPositions } from '../services/readyStockPositions';
 import { normalizePhone } from '../services/customers';
-import { catalogModels, designOffer, designStats, designViews, mergeSettings, nextDesignCode, nextPlainCode, stockFlips, withPlainPhotos, type CatalogSettings, type CatalogModel } from '../services/catalog';
+import { catalogModels, designOffer, designStock, designStats, designViews, mergeSettings, nextDesignCode, nextPlainCode, stockFlips, withPlainPhotos, type CatalogSettings, type CatalogModel } from '../services/catalog';
 
 const SETTINGS_KEY = 'catalog_settings';
 
@@ -77,8 +77,9 @@ publicCatalogRouter.get('/', async (_req, res) => {
     if (!seasonId) return res.json({ designs: [], printable: [], ready: [], plain: [], whatsapp: settings.whatsapp });
     const { stock, sales } = await stockColors(seasonId);
     const named = (ms: CatalogModel[]) => ms.map(m => ({ ...m, name: settings.names[m.code] ?? m.name }));
-    const printable = named(catalogModels(settings.printable, stock, settings.prices));
-    const printableAll = named(catalogModels(settings.printable, stock, settings.prices, true));   // + colours that ran out («خلص»)
+    const dStock = designStock(stock, settings.on_order);   // tracksuits are made to order: their photos never read «خلص»
+    const printable = named(catalogModels(settings.printable, dStock, settings.prices));
+    const printableAll = named(catalogModels(settings.printable, dStock, settings.prices, true));   // + colours that ran out («خلص»)
     // A photo shows one piece in one colour: it is sold as it is, and only while that piece has that colour in stock.
     const photos = await plainPhotos();
     const versions = new Map((await prisma.design.findMany({ where: { image_v: { gt: 1 } }, select: { code: true, image_v: true } })).map(d => [d.code, d.image_v]));
@@ -123,7 +124,7 @@ designsRouter.get('/', async (_req, res) => {
       const rows = stock.filter(s => s.code === code);
       return { code, name: rows[0]?.name ?? code, colors: rows.map(r => ({ color: r.color, available: r.available })) };
     });
-    const inStock = catalogModels(settings.printable, stock, settings.prices);
+    const inStock = catalogModels(settings.printable, designStock(stock, settings.on_order), settings.prices);
     const designs = (await views(sales, settings, inStock)).map(d => ({ ...d, in_stock: !!designOffer(d, inStock) }));
     const plain_pieces = settings.plain.map(code => {
       const rows = stock.filter(s => s.code === code);

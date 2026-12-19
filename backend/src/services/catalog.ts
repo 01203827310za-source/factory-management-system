@@ -15,6 +15,7 @@ export interface CatalogSettings {
   plain: string[];                          // the «سادة» tab: plain pieces, colours from stock
   names: Record<string, string>;            // the name shops see for a piece (else its stock-card name)
   plain_prices: Record<string, number>;     // per piece; a plain piece with no price is not shown
+  on_order: string[];                       // made to order: its design photos never show «خلص», whatever the stock
   hide_after_days: number;
 }
 export const DEFAULT_SETTINGS: CatalogSettings = {
@@ -25,6 +26,7 @@ export const DEFAULT_SETTINGS: CatalogSettings = {
   plain: ['1001', '1002', '1003', '1005', '1004'],
   names: { '1006': 'بربري تطريز', '1007': 'ريبرسنت', '1008': 'فيك فريندز', '1009': 'بنطلون locco تطريز' },
   plain_prices: { '1001': 385, '1002': 340, '1003': 450, '1005': 370, '1004': 750 },
+  on_order: ['1004'],                       // tracksuits are cut when ordered
   hide_after_days: 14,
 };
 export function mergeSettings(raw: unknown): CatalogSettings {
@@ -37,6 +39,7 @@ export function mergeSettings(raw: unknown): CatalogSettings {
     plain: DEFAULT_SETTINGS.plain,
     names: DEFAULT_SETTINGS.names,
     plain_prices: { ...DEFAULT_SETTINGS.plain_prices, ...(r.plain_prices ?? {}) },
+    on_order: DEFAULT_SETTINGS.on_order,       // set in code
     hide_after_days: Number.isFinite(Number(r.hide_after_days)) && Number(r.hide_after_days) >= 3 ? Number(r.hide_after_days) : DEFAULT_SETTINGS.hide_after_days,
   };
 }
@@ -104,6 +107,11 @@ export function catalogModels(codes: string[], stock: StockColor[], prices: Reco
     if (withSoldOut) for (const r of rows) if (r.available <= 0 && !colors.some(c => c.color === r.color)) colors.push({ color: r.color, low: false, sold_out: true });
     return { code, name: rows[0]?.name ?? code, price: Number(prices[code]) || 0, colors };
   }).filter(m => m.price > 0 && m.colors.length > 0);
+}
+
+/** Stock as the design photos see it: a made-to-order piece always has its colours. */
+export function designStock(stock: StockColor[], onOrder: string[]): StockColor[] {
+  return stock.map(s => (onOrder.includes(s.code) ? { ...s, available: Math.max(s.available, 999) } : s));
 }
 
 /** A photo is sold in its own colour only: the colour as the stock spells it, while that piece has it; else null. */

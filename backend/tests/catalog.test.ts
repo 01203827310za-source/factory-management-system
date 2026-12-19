@@ -1,5 +1,5 @@
 import { test, assert } from './harness';
-import { parseDesignCodes, nextDesignCode, designStats, designViews, catalogModels, mergeSettings, designOffer, stockFlips, withPlainPhotos, nextPlainCode } from '../src/services/catalog';
+import { parseDesignCodes, nextDesignCode, designStats, designViews, catalogModels, mergeSettings, designOffer, stockFlips, withPlainPhotos, nextPlainCode, designStock } from '../src/services/catalog';
 import { permissionForRequest } from '../src/services/rbacService';
 
 test('catalog: design codes from free text', () => {
@@ -84,4 +84,11 @@ test('catalog: plain colour photos (newest wins), S- codes apart from T- codes',
   assert.deepEqual(m[0].colors, [{ color: 'شانيه', low: false, image: '/img/S-2' }, { color: 'اسود', low: true, pieces: 2 }]);
   assert.equal(nextPlainCode(['T-101', 'S-4']), 'S-5');
   assert.equal(nextDesignCode(['T-102', 'S-9']), 'T-103');
+});
+
+test('catalog: a made-to-order piece (tracksuit) keeps its photos on sale with no stock', () => {
+  const stock = [{ code: '1004', name: 'ترنج', color: 'اسود', available: 0 }, { code: '1001', name: 'هودي', color: 'اسود', available: 0 }];
+  const models = catalogModels(['1001', '1004'], designStock(stock, mergeSettings({}).on_order), { '1001': 490, '1004': 850 }, true);
+  assert.deepEqual(designOffer({ model_code: '1004', color: 'اسود' }, models), { color: 'اسود', low: false });
+  assert.equal(designOffer({ model_code: '1001', color: 'اسود' }, models)?.sold_out, true);
 });
