@@ -40,7 +40,19 @@ function groupDesigns(designs: CDesign[]): CDesign[][] {
   for (const d of designs) { const k = d.group ?? d.code; out.set(k, [...(out.get(k) ?? []), d]); }
   // inside a card, the last photo uploaded leads (T-105 before T-103)
   const n = (c: string) => Number(c.replace(/\D/g, '')) || 0;
-  return [...out.values()].map(g => g.sort((a, b) => n(b.code) - n(a.code)));
+  return spreadByPiece([...out.values()].map(g => g.sort((a, b) => n(b.code) - n(a.code))));
+}
+
+/** Most-ordered cards stay on top; the rest are spread so one piece (e.g. 6 new tracksuits) never comes in a row:
+ *  each piece's cards take evenly spaced places down the list, in their own order. */
+function spreadByPiece(cards: CDesign[][]): CDesign[][] {
+  const top = cards.filter(g => g.some(d => d.popular)), rest = cards.filter(g => !g.some(d => d.popular));
+  const byPiece = new Map<string, CDesign[][]>();
+  rest.forEach(g => byPiece.set(g[0].model_code, [...(byPiece.get(g[0].model_code) ?? []), g]));
+  const keyed: { g: CDesign[][][number]; at: number; i: number }[] = [];
+  let i = 0;
+  for (const gs of byPiece.values()) gs.forEach((g, j) => keyed.push({ g, at: (j + 0.5) / gs.length, i: i++ }));
+  return [...top, ...keyed.sort((a, b) => a.at - b.at || a.i - b.i).map(k => k.g)];
 }
 
 /** One design: the chosen colour big, a small photo of every colour under it — tap one and it becomes the big one. */
