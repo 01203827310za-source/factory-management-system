@@ -55,6 +55,19 @@ function spreadByPiece(cards: CDesign[][]): CDesign[][] {
   return [...top, ...keyed.sort((a, b) => a.at - b.at || a.i - b.i).map(k => k.g)];
 }
 
+/** A moving strip at the very top with the current offer (text slides from left to right, Arabic-style ticker). */
+function OfferTicker({ text }: { text: string }) {
+  const items = Array.from({ length: 12 }, (_, i) => <span key={i} className="px-8 shrink-0">{text}</span>);
+  return (
+    <div className="bg-orange-500 text-white text-sm font-bold py-2 overflow-hidden" dir="ltr" aria-label={text}>
+      <style>{`@keyframes bax-ticker{from{transform:translateX(-50%)}to{transform:translateX(0)}}
+        .bax-ticker{animation:bax-ticker 28s linear infinite}
+        @media (prefers-reduced-motion: reduce){.bax-ticker{animation:none}}`}</style>
+      <div className="bax-ticker flex w-max whitespace-nowrap" dir="rtl">{items}</div>
+    </div>
+  );
+}
+
 /** One design: the chosen colour big, a small photo of every colour under it — tap one and it becomes the big one. */
 function DesignCard({ designs, model, onOrder, focus }: { designs: CDesign[]; model: CModel; onOrder: (d: CDesign) => void; focus?: string }) {
   const [i, setI] = useState(() => Math.max(0, designs.findIndex(x => x.code === focus)));
@@ -288,6 +301,7 @@ export default function PublicCatalog() {
 
   return (
     <div dir="rtl" className="min-h-screen bg-gray-50 pb-28">
+      <OfferTicker text="🔥 خصم ٢٪ على أي فاتورة فوق ٢٠ ألف جنيه" />
       <header className="bg-[#1e3a5f] text-white px-4 py-5">
         <div className="max-w-5xl mx-auto">
           <h1 className="text-2xl font-bold">BAX</h1>
