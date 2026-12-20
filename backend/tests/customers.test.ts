@@ -56,7 +56,8 @@ test('customers: due today skips active, shops with money at the courier, and re
   assert.equal(isDueToday({ ...base, segment: 'active' }, '2026-12-11'), false);
   assert.equal(isDueToday({ ...base, at_courier: 1 }, '2026-12-11'), false);
   assert.equal(isDueToday({ ...base, reorder: { status: 'اتبعتله', note: '', at: '2026-12-08', by: '' } }, '2026-12-11'), false);
-  assert.equal(isDueToday({ ...base, reorder: { status: 'اتبعتله', note: '', at: '2026-12-01', by: '' } }, '2026-12-11'), true);
+  assert.equal(isDueToday({ ...base, reorder: { status: 'اتبعتله', note: '', at: '2026-12-01', by: '' } }, '2026-12-11'), false);   // messaged 10 days ago: not again for two months
+  assert.equal(isDueToday({ ...base, last_order: '2026-09-01', reorder: { status: 'اتبعتله', note: '', at: '2026-10-01', by: '' } }, '2026-12-11'), true);   // 71 days on: due again
   assert.equal(isDueToday({ ...base, reorder: { status: 'مش مهتم', note: '', at: '2026-11-20', by: '' } }, '2026-12-11'), false);
   // contacted before their latest order → a new cycle
   assert.equal(isDueToday({ ...base, last_order: '2026-11-25', reorder: { status: 'طلب', note: '', at: '2026-11-24', by: '' } }, '2026-12-11'), true);

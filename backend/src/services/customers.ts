@@ -11,8 +11,8 @@
 export const SEGMENT_ACTIVE_DAYS = 14;     // ordered within two weeks
 export const SEGMENT_DORMANT_DAYS = 45;    // more than a month and a half
 export const VIP_COUNT = 10;
-export const RECONTACT_AFTER_DAYS = 7;     // don't call the same shop again within a week
-export const NOT_INTERESTED_PAUSE_DAYS = 30;
+export const RECONTACT_AFTER_DAYS = 60;    // a shop that was messaged doesn't come back for two months (owner's rule)
+export const NOT_INTERESTED_PAUSE_DAYS = 60;
 export const FEEDBACK_WINDOW_DAYS = 30;    // collected within the last month
 
 export const REORDER_STATUSES = ['اتبعتله', 'رد', 'طلب', 'مش مهتم'] as const;
