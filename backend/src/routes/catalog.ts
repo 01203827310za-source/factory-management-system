@@ -201,6 +201,11 @@ designsRouter.put('/settings', async (req: Request, res: Response) => {
       next.prices[k] = n;
     }
   }
+  if (req.body?.hide_after_days !== undefined) {
+    const n = Number(req.body.hide_after_days);
+    if (!Number.isInteger(n) || n < 3) return res.status(400).json({ message: 'عدد الأيام لازم يكون ٣ أو أكتر' });
+    next.hide_after_days = n;
+  }
   if (req.body?.plain_prices && typeof req.body.plain_prices === 'object') {
     for (const [k, v] of Object.entries(req.body.plain_prices as Record<string, unknown>)) {
       const n = Number(v);
@@ -215,7 +220,7 @@ designsRouter.put('/settings', async (req: Request, res: Response) => {
 
 designsRouter.put('/:id', async (req: Request, res: Response) => {
   const id = Number(req.params.id);
-  const data: { title?: string; active?: boolean; model_code?: string; color?: string } = {};
+  const data: { title?: string; active?: boolean; model_code?: string; color?: string; listed_at?: Date } = {};
   if (typeof req.body?.color === 'string' && req.body.color.trim()) data.color = req.body.color.trim().slice(0, 40);
   if (typeof req.body?.title === 'string') data.title = req.body.title.slice(0, 120);
   if (typeof req.body?.model_code === 'string') {
@@ -223,6 +228,8 @@ designsRouter.put('/:id', async (req: Request, res: Response) => {
     data.model_code = req.body.model_code;
   }
   if (typeof req.body?.active === 'boolean') data.active = req.body.active;
+  // «اظهار» brings it back for a fresh no-orders window (else a photo hidden for no orders stays hidden)
+  if (data.active === true) data.listed_at = new Date();
   try {
     const d = await prisma.design.update({ where: { id }, data, select: { id: true, code: true, title: true, model_code: true, color: true, active: true } });
     logAudit({ user: req.user, module: 'Catalog', action: 'UPDATE', record_id: id, after_data: d, description: `تصميم ${d.code}${data.active === false ? ' اتشال من الكتالوج' : data.active ? ' رجع للكتالوج' : ''}` });

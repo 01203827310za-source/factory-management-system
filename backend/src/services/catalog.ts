@@ -27,7 +27,7 @@ export const DEFAULT_SETTINGS: CatalogSettings = {
   names: { '1006': 'بربري تطريز', '1007': 'ريبرسنت', '1008': 'فيك فريندز', '1009': 'بنطلون locco تطريز' },
   plain_prices: { '1001': 385, '1002': 340, '1003': 450, '1005': 370, '1004': 750 },
   on_order: ['1004'],                       // tracksuits are cut when ordered
-  hide_after_days: 14,
+  hide_after_days: 30,
 };
 export function mergeSettings(raw: unknown): CatalogSettings {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<CatalogSettings>;

@@ -93,6 +93,11 @@ router.post('/design', async (req, res, next) => {
       process.env.JWT_SECRET!,
       { expiresIn: '2m' },
     );
+    // Catalog settings: { settings: { prices?, plain_prices?, hide_after_days? } } (same check as the catalog page)
+    if (req.body?.settings && typeof req.body.settings === 'object') {
+      const r = await callApi('PUT', '/api/designs/settings', token, req.body.settings, null);
+      return res.status(r.status >= 200 && r.status < 300 ? 200 : 422).json({ op: 'catalog.settings', status: r.status, result: r.body });
+    }
     // Show / hide a photo in the catalog: { show_code | hide_code: 'T-101' } (never deletes it).
     const toggle = String(req.body?.hide_code || req.body?.show_code || '').trim();
     if (toggle) {

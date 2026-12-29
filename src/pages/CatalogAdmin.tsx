@@ -34,6 +34,7 @@ export default function CatalogAdmin() {
   const [settings, setSettings] = useState<CatalogSettings | null>(null);
   const [whatsapp, setWhatsapp] = useState('');
   const [prices, setPrices] = useState<Record<string, string>>({});
+  const [hideDays, setHideDays] = useState('');
   const [plainPrices, setPlainPrices] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(0);
@@ -54,6 +55,8 @@ export default function CatalogAdmin() {
       const r = await designsApi.list();
       setDesigns(r.designs); setPieces(r.pieces ?? []); setPlainPieces(r.plain_pieces ?? []); setPlainPhotos(r.plain_photos ?? []); setSettings(r.settings); setWhatsapp(r.settings.whatsapp);
       setPrices(Object.fromEntries(Object.entries(r.settings.prices).map(([k, v]) => [k, String(v)])));
+      setHideDays(String(r.settings.hide_after_days ?? ''));
+      setHideDays(String(r.settings.hide_after_days ?? ''));
       setPlainPrices(Object.fromEntries(Object.entries(r.settings.plain_prices ?? {}).map(([k, v]) => [k, String(v)])));
     } catch (e: unknown) { toast('error', e instanceof Error ? e.message : 'خطأ في التحميل'); }
     finally { setLoading(false); }
@@ -84,7 +87,7 @@ export default function CatalogAdmin() {
 
   const saveSettings = async () => {
     try {
-      await designsApi.saveSettings({ whatsapp, prices: Object.fromEntries(Object.entries(prices).map(([k, v]) => [k, Number(v) || 0])), plain_prices: Object.fromEntries(Object.entries(plainPrices).map(([k, v]) => [k, Number(v) || 0])) });
+      await designsApi.saveSettings({ whatsapp, prices: Object.fromEntries(Object.entries(prices).map(([k, v]) => [k, Number(v) || 0])), plain_prices: Object.fromEntries(Object.entries(plainPrices).map(([k, v]) => [k, Number(v) || 0])), ...(Number(hideDays) >= 3 ? { hide_after_days: Number(hideDays) } : {}) });
       toast('success', 'اتحفظت إعدادات الكتالوج'); load();
     } catch (e: unknown) { toast('error', e instanceof Error ? e.message : 'خطأ في الحفظ'); }
   };
@@ -207,6 +210,11 @@ export default function CatalogAdmin() {
             <span className="text-xs text-gray-600">رقم الواتساب اللي الطلبات توصله</span>
             <input value={whatsapp} onChange={e => setWhatsapp(e.target.value)} placeholder="01XXXXXXXXX" inputMode="tel"
               className="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm" dir="ltr" />
+          </label>
+          <label className="block">
+            <span className="text-xs text-gray-600">التصميم اللي ما اتطلبش كام يوم يستخبى لوحده</span>
+            <input type="number" min="3" value={hideDays} onChange={e => setHideDays(e.target.value)}
+              className="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm" />
           </label>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {Object.keys(PRICE_LABELS).map(code => (
