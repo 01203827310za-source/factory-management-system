@@ -19,6 +19,7 @@ import ClientAccounts from './pages/ClientAccounts';
 import Debts from './pages/Debts';
 import UsersPage from './pages/Users';
 import FixedAssets from './pages/FixedAssets';
+import Turkey from './pages/Turkey';
 import FinancialCenter from './pages/FinancialCenter';
 import Reports from './pages/Reports';
 import Login from './pages/Login';
@@ -53,6 +54,7 @@ function getPageFromHash(): ExtendedPage {
     case 'debts': return 'debts';
     case 'financial-center': return 'financialCenter';
     case 'fixed-assets': return 'fixedAssets';
+    case 'turkey': return 'turkey';
     case 'reports': return 'reports';
     case 'payroll': return 'payroll';
     case 'audit-log': return 'auditLog';
@@ -75,6 +77,7 @@ function toHash(page: ExtendedPage) {
     case 'clientAccts': return '#client-accounts';
     case 'financialCenter': return '#financial-center';
     case 'fixedAssets': return '#fixed-assets';
+    case 'turkey': return '#turkey';
     case 'auditLog': return '#audit-log';
     case 'aiAssistant': return '#ai-assistant';
     case 'accessDenied': return '#access-denied';
@@ -99,6 +102,7 @@ const FIRST_ALLOWED_PAGE_ORDER: ExtendedPage[] = [
   'clientAccts',
   'accessories',
   'fixedAssets',
+  'turkey',
   'reports',
   'users',
   'aiAssistant',
@@ -129,6 +133,7 @@ function pagePermission(page: ExtendedPage) {
     debts: 'debts.view',
     financialCenter: 'financial_center.view',
     fixedAssets: 'assets.view',
+    turkey: 'assets.view',
     reports: 'reports.view',
     payroll: 'payroll.view',
     auditLog: 'audit_log.view',
@@ -163,6 +168,7 @@ function PageRenderer({ page }: { page: ExtendedPage }) {
     case 'debts': return <Debts />;
     case 'financialCenter': return <FinancialCenter />;
     case 'fixedAssets': return <FixedAssets />;
+    case 'turkey': return <Turkey />;
     case 'reports': return <Reports />;
     case 'payroll': return <Payroll />;
     case 'auditLog': return <AuditLog />;

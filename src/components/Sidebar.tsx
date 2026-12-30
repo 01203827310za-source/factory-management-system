@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, ClipboardList, DollarSign, Package, Scissors,
   Shirt, CreditCard, BadgeDollarSign, Boxes, X, Search, Landmark, BarChart2,
-  Wallet, ClipboardCheck, Sparkles, Lock, Scale, User, Users,
+  Wallet, ClipboardCheck, Sparkles, Lock, Scale, User, Users, Bird,
 } from 'lucide-react';
 import type { Page } from '../types';
 import { useAuth } from '../contexts/AuthContext';
@@ -36,6 +36,7 @@ const menuItems: { page: SidebarPage; label: string; icon: React.ReactNode }[] =
   { page: 'accessories', label: 'مخزن الإكسسوارات', icon: <Boxes size={20} /> },
   { page: 'financialCenter', label: 'المركز المالي', icon: <Scale size={20} /> },
   { page: 'fixedAssets', label: 'الأصول الثابتة', icon: <Landmark size={20} /> },
+  { page: 'turkey', label: 'الديوك الرومي', icon: <Bird size={20} /> },
   { page: 'reports', label: 'التقارير', icon: <BarChart2 size={20} /> },
   { page: 'aiAssistant', label: 'المستشار الذكي', icon: <Sparkles size={20} /> },
   { page: 'payroll', label: 'الحضور والمرتبات', icon: <Wallet size={20} /> },
@@ -60,6 +61,7 @@ const pagePermissions: Partial<Record<SidebarPage, string>> = {
   accessories: 'accessories.view',
   financialCenter: 'financial_center.view',
   fixedAssets: 'assets.view',
+  turkey: 'assets.view',
   reports: 'reports.view',
   aiAssistant: 'ai_assistant.view',
   payroll: 'payroll.view',

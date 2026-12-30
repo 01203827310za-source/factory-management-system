@@ -352,6 +352,7 @@ export interface DashboardMetrics {
   accessories_value: number;
   cutting_value: number;
   wip_value: number;
+  turkey_value?: number;
   total_reservations: number;
   recognized_sales?: number;
   returns_refunded?: number;
@@ -413,7 +414,7 @@ export interface AppUser {
   created_at: string;
 }
 
-export type Page = 'dashboard' | 'sales' | 'expenses' | 'readyStock' | 'fabric' | 'accessories' | 'cutting' | 'modelProd' | 'clientAccts' | 'debts' | 'financialCenter' | 'fixedAssets' | 'reports' | 'payroll' | 'auditLog' | 'aiAssistant' | 'customers' | 'productionPlan' | 'modelCosts' | 'catalogAdmin';
+export type Page = 'dashboard' | 'sales' | 'expenses' | 'readyStock' | 'fabric' | 'accessories' | 'cutting' | 'modelProd' | 'clientAccts' | 'debts' | 'financialCenter' | 'fixedAssets' | 'turkey' | 'reports' | 'payroll' | 'auditLog' | 'aiAssistant' | 'customers' | 'productionPlan' | 'modelCosts' | 'catalogAdmin';
 
 // ===== ATTENDANCE & PAYROLL =====
 export interface Employee {

@@ -40,7 +40,7 @@ const EMPTY: DashboardMetrics = {
 
 const fmt = (n: number) => n.toLocaleString('ar-EG', { maximumFractionDigits: 2 });
 
-type CategoryKey = 'fabric' | 'stock' | 'accessories' | 'cutting' | 'wip' | 'receivables' | 'cash';
+type CategoryKey = 'fabric' | 'stock' | 'accessories' | 'cutting' | 'wip' | 'receivables' | 'cash' | 'turkey';
 
 const PAGE_SIZE = 10;
 
@@ -89,6 +89,8 @@ export default function Dashboard() {
     { key: 'cutting', label: 'قطع متبقية × تكلفة المتر', val: metrics.cutting_value },
     { key: 'wip', label: 'قيمة التشغيل (قيد التشغيل)', val: metrics.wip_value },
     { key: 'receivables', label: 'الفلوس اللي لنا برا (حسابات العملاء)', val: metrics.money_owed_to_us },
+    // Live turkeys bought with factory cash (their own page has the detail).
+    ...((metrics.turkey_value ?? 0) > 0 ? [{ key: 'turkey' as CategoryKey, label: 'الديوك الرومي العايشة × تكلفتها', val: metrics.turkey_value ?? 0 }] : []),
     // Real money in hand (= «الصافي» above). Not «الكاش المتاح», and not the receivables line.
     { key: 'cash', label: 'الكاش الفعلي بالخزنة', val: metrics.cash_on_hand ?? metrics.net_profit },
   ];

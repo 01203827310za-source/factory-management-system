@@ -1,4 +1,5 @@
 import { effectiveSales } from './readyStockPositions';
+import { turkeyLiveValue } from '../services/turkeyValue';
 import prisma from '../lib/prisma';
 import { FuzzyKeyIndex } from '../utils/textMatch';
 import { computeFabricPositions } from './fabricPositions';
@@ -121,7 +122,8 @@ export async function computeSnapshot(seasonId: number): Promise<SnapshotData> {
     .filter(mp => mp.status === 'قيد التشغيل')
     .reduce((n, mp) => n + mp.qty_received * ((mp as { cost_per_piece?: number }).cost_per_piece || 0), 0);
 
-  const totalCurrentAssets = cash + fabricValue + stockValue + accessoriesValue + cuttingInventoryValue + wipValue + moneyOwedToUs;
+  const turkeyValue = (await turkeyLiveValue()).value; // same as the dashboard
+  const totalCurrentAssets = cash + fabricValue + stockValue + accessoriesValue + cuttingInventoryValue + wipValue + moneyOwedToUs + turkeyValue;
 
   return {
     total_current_assets: totalCurrentAssets,

@@ -935,3 +935,21 @@ model Design {
 
   @@map("designs")
 }
+
+// ===== TURKEYS (side business paid from the factory cash; its own page and profit) =====
+// One flock. kind: شراء (qty birds, amount paid) | مصروف (amount, category) | نافق (qty) | بيع (qty, weight_kg, amount received)
+model TurkeyEntry {
+  id         Int      @id @default(autoincrement())
+  date       String
+  kind       String
+  qty        Int      @default(0)
+  weight_kg  Float    @default(0)
+  amount     Float    @default(0)
+  category   String   @default("")
+  note       String   @default("")
+  // the factory cash row this entry moved (شراء/مصروف = خارج، بيع = داخل) — kept in step by the turkey route
+  expense_id Int?
+  created_at DateTime @default(now())
+
+  @@map("turkey_entries")
+}

@@ -1,4 +1,5 @@
 import { effectiveSales } from '../services/readyStockPositions';
+import { turkeyLiveValue } from '../services/turkeyValue';
 import { Router, Request, Response } from 'express';
 import prisma from '../lib/prisma';
 import { holdsCollectedCash, leavesStock, outsideSlots } from '../services/readyStockPositions';
@@ -94,7 +95,8 @@ router.get('/', async (req: Request, res: Response) => {
     });
 
     const accessoriesValue = accessories.reduce((s, a) => s + Math.max(0, a.qty_in - a.qty_consumed) * a.cost, 0);
-    const totalCurrentAssets = fabricValue + stockValue + accessoriesValue + moneyOwedToUs + cashAvailable;
+    const turkeyValue = (await turkeyLiveValue()).value; // live turkeys bought with factory cash
+    const totalCurrentAssets = fabricValue + stockValue + accessoriesValue + moneyOwedToUs + cashAvailable + turkeyValue;
 
     const totalFixedAssets = fixedAssets.reduce((s, a) => s + a.purchase_price, 0);
     const totalAssets      = totalCurrentAssets + totalFixedAssets;
@@ -104,6 +106,7 @@ router.get('/', async (req: Request, res: Response) => {
       fabric_value:         fabricValue,
       stock_value:          stockValue,
       accessories_value:    accessoriesValue,
+      turkey_value:         turkeyValue,
       money_owed_to_us:     moneyOwedToUs,
       cash_available:       cashAvailable,
       total_current_assets: totalCurrentAssets,

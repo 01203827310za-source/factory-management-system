@@ -104,7 +104,7 @@ test('Dashboard: the «إجمالي الأصول الحالية» total reconcil
   const { w, clientAccts, clientInvoices } = await scenario();
   const d = await callDashboard(dataOf(w, { clientAccts, clientInvoices }), 1);
   assert.equal(d.assets_reconciliation.reconciled, true);
-  assert.deepEqual(Object.values(d.assets_reconciliation.differences).map(Math.abs), [0, 0, 0, 0, 0, 0, 0]);   // cash + 6 other components
+  assert.deepEqual(Object.values(d.assets_reconciliation.differences).map(Math.abs), [0, 0, 0, 0, 0, 0, 0, 0]);   // cash + 7 other components (turkeys included)
   assert.equal(d.total_current_assets, d.assets_reconciliation.components_sum);
   // real cash 13,700 (deposits 2,000 + 3,500 + collected 8,200) + stock 178 pcs + valid receivables 18,300
   assert.equal(d.total_current_assets, d.cash_on_hand + 178 * 600 + 18300);

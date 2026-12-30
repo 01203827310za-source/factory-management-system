@@ -1,4 +1,5 @@
 import { effectiveSales } from '../services/readyStockPositions';
+import { turkeyLiveValue } from '../services/turkeyValue';
 import { Router, Request, Response } from 'express';
 import prisma from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
@@ -349,15 +350,20 @@ router.get('/', async (req: Request, res: Response) => {
       { key: 'refunds', label: 'مرتجعات (مبالغ مستردة)', amount: cashFlow.refundOut, direction: 'out' as const },
       ...(cashAdjustments !== 0 ? [{ key: 'cash_adjustments', label: 'تسويات جرد الكاش', amount: Math.abs(cashAdjustments), direction: (cashAdjustments > 0 ? 'in' : 'out') as 'in' | 'out' }] : []),
     ];
-    const totalCurrentAssets = cashOnHand + fabricValue + stockValue + accessoriesValue + cuttingInventoryValue + wipValue + moneyOwedToUs;
+    // Live turkeys: paid from the factory cash, so their cost is still the factory's (see routes/turkey.ts).
+    const turkey = await turkeyLiveValue();
+    const turkeyValue = turkey.value;
+    const turkeyItems = turkey.alive > 0 ? [{ label: 'الديوك الرومي العايشة', qty: turkey.alive, total: turkeyValue }] : [];
+    const totalCurrentAssets = cashOnHand + fabricValue + stockValue + accessoriesValue + cuttingInventoryValue + wipValue + moneyOwedToUs + turkeyValue;
 
     // Proof that the headline total, each component and its detail rows agree (checked on every request).
     const sumOf = <T,>(rows: T[], f: (r: T) => number) => rows.reduce((n, r) => n + f(r), 0);
-    const components = { cash: cashOnHand, fabric: fabricValue, stock: stockValue, accessories: accessoriesValue, cutting: cuttingInventoryValue, wip: wipValue, receivables: moneyOwedToUs };
+    const components = { cash: cashOnHand, fabric: fabricValue, stock: stockValue, accessories: accessoriesValue, cutting: cuttingInventoryValue, wip: wipValue, receivables: moneyOwedToUs, turkey: turkeyValue };
     const fromRows = {
       cash: sumOf(cashItems, i => (i.direction === 'in' ? i.amount : -i.amount)),
       fabric: sumOf(fabricItems, i => i.total), stock: sumOf(stockItems, i => i.total), accessories: sumOf(accessoriesItems, i => i.total),
       cutting: sumOf(cuttingItems, i => i.total), wip: sumOf(wipItems, i => i.total), receivables: sumOf(receivableItems, i => i.remaining),
+      turkey: sumOf(turkeyItems, i => i.total),
     };
     const differences = Object.fromEntries(
       (Object.keys(components) as (keyof typeof components)[]).map(k => [k, Math.round((components[k] - fromRows[k]) * 100) / 100]),
@@ -402,6 +408,8 @@ router.get('/', async (req: Request, res: Response) => {
       accessories_value: accessoriesValue,
       cutting_value: cuttingInventoryValue,
       wip_value: wipValue,
+      turkey_value: turkeyValue,
+      turkey_items: turkeyItems,
       total_reservations: totalReservations,
       fabric_items: fabricItems,
       stock_items: stockItems,

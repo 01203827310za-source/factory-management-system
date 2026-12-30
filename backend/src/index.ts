@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { turkeyRouter } from './routes/turkey';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -93,6 +94,7 @@ app.use('/api/returns', returnsRouter);
 app.use('/api/payment-log', paymentLogRouter);
 app.use('/api/marketers', marketersRouter);
 app.use('/api/fixed-assets', fixedAssetsRouter);
+app.use('/api/turkey', turkeyRouter);
 app.use('/api/fabric-purchases', fabricPurchasesRouter);
 app.use('/api/print-orders', printOrdersRouter);
 app.use('/api/reports', reportsRouter);

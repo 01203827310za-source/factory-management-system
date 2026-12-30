@@ -27,7 +27,7 @@ import { getEffectivePermissionKeys } from '../services/rbacService';
 const router = Router();
 
 type Table = 'sale' | 'expenseRevenue' | 'readyStock' | 'fabricWarehouse' | 'fabricPurchase' | 'accessoriesWarehouse' | 'cuttingOrder'
-  | 'modelProduction' | 'debt' | 'clientAccount' | 'returnItem' | 'fixedAsset' | 'employee' | 'attendance' | 'salaryAdjustment' | null;
+  | 'modelProduction' | 'debt' | 'clientAccount' | 'returnItem' | 'fixedAsset' | 'turkeyEntry' | 'employee' | 'attendance' | 'salaryAdjustment' | null;
 type OpDef = { method: 'POST' | 'PUT'; path: string; suffix?: string; needsId: boolean; table: Table };
 
 // Create / update only — the bridge has no delete. Each op calls the same route the screen uses, so the
@@ -56,6 +56,7 @@ const OPS: Record<string, OpDef> = {
   'payment_log.create':     { method: 'POST', path: '/api/payment-log', needsId: false, table: null },
   'marketer.create':        { method: 'POST', path: '/api/marketers', needsId: false, table: null },
   ...crud('fixed_asset', '/api/fixed-assets', 'fixedAsset'),
+  ...crud('turkey', '/api/turkey', 'turkeyEntry'),
   'print_order.create':     { method: 'POST', path: '/api/print-orders', needsId: false, table: null },
   'charity.payment':        { method: 'POST', path: '/api/charity/payments', needsId: false, table: null },
   'cash.count':             { method: 'POST', path: '/api/cash-report/counts', needsId: false, table: null },

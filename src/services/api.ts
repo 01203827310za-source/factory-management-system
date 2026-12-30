@@ -629,6 +629,7 @@ export interface DashboardMetrics {
   accessories_value: number;
   cutting_value: number;
   wip_value: number;
+  turkey_value?: number;
   total_reservations: number;
   recognized_sales?: number;
   returns_refunded?: number;
@@ -1222,4 +1223,19 @@ export const designsApi = {
   upload: (image: string, model_code: string, color: string, title = '', plain = false) => post<{ id: number; code: string }>('/designs', { image, model_code, color, title, plain }),
   update: (id: number, data: { title?: string; active?: boolean; model_code?: string; color?: string }) => put<{ id: number }>(`/designs/${id}`, data),
   saveSettings: (data: { whatsapp?: string; prices?: Record<string, number>; plain_prices?: Record<string, number>; hide_after_days?: number }) => put<CatalogSettings>('/designs/settings', data),
+};
+
+// ===== TURKEYS (separate side business) =====
+export interface TurkeyEntry { id: number; date: string; kind: 'شراء' | 'مصروف' | 'نافق' | 'بيع'; qty: number; weight_kg: number; amount: number; category: string; note: string; created_at?: string }
+export interface TurkeySummary {
+  bought: number; dead: number; sold: number; alive: number; mortality_pct: number;
+  purchase_cost: number; expenses: number; expenses_by_category: Record<string, number>; total_cost: number;
+  cost_per_survivor: number; revenue: number; sold_kg: number; avg_price_per_bird: number; avg_price_per_kg: number;
+  cost_of_sold: number; profit_on_sold: number; remaining_cost: number; cash_profit: number; breakeven_per_remaining: number;
+}
+export const turkeyApi = {
+  getAll: () => get<{ entries: TurkeyEntry[]; summary: TurkeySummary }>('/turkey'),
+  add: (data: Omit<TurkeyEntry, 'id' | 'created_at'>) => post<TurkeyEntry>('/turkey', data),
+  update: (id: number, data: Omit<TurkeyEntry, 'id' | 'created_at'>) => put<TurkeyEntry>(`/turkey/${id}`, data),
+  delete: (id: number) => del<{ message: string }>(`/turkey/${id}`),
 };
